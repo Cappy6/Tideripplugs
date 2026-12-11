@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tiderip Plug Works</title>
+<meta name="claude:search" content="A custom striped bass plug builder website. Pick one of seven classic surf plug shapes, adjust length, weight and lip or slot angle on a live 3D model, paint it to match bait, then watch it swim in a simulated underwater pool. Includes a conditions advisor, order summary and 3D-printable STL export, like an online surfboard or bike configurator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b1c21;--bg2:#10262c;--panel:#142f36;--line:#24464e;--ink:#eef1ea;--mut:#a3b8b9;--acc:#ef5a35;--acc2:#f4c247;--bone:#efe7d6;--ok:#7fd49a}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Impact,sans-serif;line-height:1.05;margin:0 0 .4em;font-weight:700}
+h1{font-size:clamp(36px,5.2vw,56px)}h2{font-size:clamp(28px,3.4vw,40px)}h3{font-size:21px}
+a{color:var(--acc2)}
+p{max-width:68ch}
+button,select,input{font:inherit;color:inherit}
+.w{max-width:1320px;margin:0 auto;padding:0 20px}
+header{position:sticky;top:0;z-index:20;background:rgba(11,28,33,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+header .w{display:flex;align-items:center;gap:20px;height:60px}
+.logo{font-family:"Barlow Condensed";font-size:25px;font-weight:700;color:var(--ink);text-decoration:none;display:flex;align-items:center;gap:10px;white-space:nowrap}
+.logo svg{width:34px;height:20px}
+nav{display:flex;gap:4px;margin-left:auto;overflow-x:auto}
+nav a{color:var(--mut);text-decoration:none;padding:8px 12px;border-radius:8px;font-weight:600;white-space:nowrap}
+nav a.on{color:var(--ink);background:var(--panel)}
+nav a.cta{background:var(--acc);color:#fff}
+.view{display:none}.view.on{display:block}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 18px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-weight:600;cursor:pointer;text-decoration:none}
+.btn:hover{border-color:#3d6b75}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.pri:hover{filter:brightness(1.08)}
+.btn:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,.seg button:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.small{font-size:14px;color:var(--mut)}
+.stage{position:relative;overflow:hidden;background:#0d2126;border-radius:16px}
+.stage canvas.gl{display:block;touch-action:none}
+/* hero */
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:28px;align-items:center;padding:34px 0 26px}
+.hero p{font-size:18px;color:#cfdad8}
+#stage-home{height:min(60vh,520px)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:var(--bg2);border-radius:999px;padding:8px 14px;min-height:40px;cursor:pointer;font-weight:600;color:var(--ink)}
+.chip.on{background:var(--bone);color:#132126;border-color:var(--bone)}
+.band{background:var(--bg2);border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:38px 0}
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.card img{width:100%;aspect-ratio:16/10;object-fit:cover;background:#0f2329;display:block}
+.card .b{padding:14px 16px 16px;display:flex;flex-direction:column;gap:6px;flex:1}
+.card .spec{font-size:14px;color:var(--mut)}
+.card .btn{margin-top:auto}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;counter-reset:s}
+.steps div{border-top:3px solid var(--acc);padding-top:12px}
+.steps b{font-family:"Barlow Condensed";font-size:22px;display:block}
+/* builder */
+.bgrid{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:20px;padding:20px 0}
+#stage-build{height:min(64vh,600px)}
+.ov{position:absolute;left:12px;right:12px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
+.ov>*{pointer-events:auto}
+.ov.top{top:12px}.ov.bot{bottom:12px;justify-content:space-between;align-items:flex-end}
+.pill{background:rgba(9,22,26,.78);border:1px solid rgba(255,255,255,.12);color:var(--ink);border-radius:999px;padding:6px 12px;min-height:36px;font-weight:600;font-size:14px;cursor:pointer;backdrop-filter:blur(6px)}
+.pill.on{background:var(--bone);color:#132126}
+.stats{display:flex;flex-wrap:wrap;gap:6px}
+.stat{background:rgba(9,22,26,.78);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:6px 10px;font-size:13px;color:var(--mut);backdrop-filter:blur(6px)}
+.stat b{display:block;color:var(--ink);font-size:17px;font-family:"Barlow Condensed";letter-spacing:.01em}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:14px}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--bg);padding:4px;border-radius:12px}
+.tabs button{border:0;background:none;padding:10px 4px;border-radius:9px;font-weight:600;color:var(--mut);cursor:pointer;min-height:42px}
+.tabs button.on{background:var(--panel);color:var(--ink)}
+.pane{display:none;flex-direction:column;gap:14px}.pane.on{display:flex}
+.sl{display:grid;gap:4px}
+.sl .t{display:flex;justify-content:space-between;gap:8px;font-weight:600;font-size:15px}
+.sl .t span{font-family:"Barlow Condensed";font-size:18px;color:var(--acc2)}
+.sl .h{font-size:13px;color:var(--mut)}
+input[type=range]{width:100%;height:30px;accent-color:var(--acc);margin:0}
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:8px}
+.sw{border:1px solid var(--line);background:var(--bg2);border-radius:10px;padding:6px;cursor:pointer;color:var(--ink);font-size:13px;font-weight:600;text-align:center;min-height:44px}
+.sw i{display:block;height:26px;border-radius:6px;margin-bottom:5px}
+.sw.on{border-color:var(--bone);box-shadow:0 0 0 1px var(--bone)}
+.colors{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.colors label{display:grid;gap:4px;font-size:13px;color:var(--mut);text-align:center}
+input[type=color]{width:100%;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg2);padding:3px;cursor:pointer}
+select{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg2);padding:8px 10px;font-size:16px}
+.seg{display:flex;flex-wrap:wrap;gap:4px;background:var(--bg);padding:4px;border-radius:12px}
+.seg button{flex:1 1 auto;border:0;background:none;color:var(--mut);padding:8px 10px;border-radius:9px;font-weight:600;cursor:pointer;min-height:40px;white-space:nowrap}
+.seg button.on{background:var(--bone);color:#132126}
+.tog{display:flex;align-items:center;gap:10px;font-weight:600;cursor:pointer;min-height:40px}
+.tog input{width:22px;height:22px;accent-color:var(--acc)}
+.pred{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
+.chart{width:100%;height:250px;display:block}
+.kv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.kv div{background:var(--bg2);border-radius:10px;padding:10px 12px}
+.kv b{display:block;font-family:"Barlow Condensed";font-size:24px}
+.kv span{font-size:13px;color:var(--mut)}
+/* swim */
+#stage-swim{height:min(68vh,640px);border-radius:16px}
+.hud{position:absolute;top:12px;left:12px;display:grid;grid-template-columns:repeat(3,auto);gap:6px}
+.status{position:absolute;left:50%;transform:translateX(-50%);bottom:14px;background:rgba(9,22,26,.8);border-radius:999px;padding:8px 16px;font-weight:600;white-space:nowrap;border:1px solid rgba(255,255,255,.12)}
+.status.warn{background:rgba(160,40,20,.85)}
+.swrap{position:relative}.camr{position:absolute;top:12px;right:12px;display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;max-width:60%}
+.sgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:18px;padding:18px 0 30px}
+.trace{width:100%;height:170px;display:block}
+details{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+summary{cursor:pointer;font-weight:600;min-height:28px}
+/* advisor */
+.agrid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:22px;padding:22px 0 34px}
+.q{display:grid;gap:6px}
+.q>b{font-size:15px}
+.rec{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden;display:grid;grid-template-columns:260px minmax(0,1fr)}
+.rec img{width:100%;height:100%;object-fit:contain;background:#0f2329;min-height:150px}
+.rec .b{padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.rec ul{margin:0;padding-left:18px;color:#cfdad8;font-size:15px}
+.bar{height:8px;border-radius:4px;background:var(--bg);overflow:hidden}.bar i{display:block;height:100%;background:var(--acc2)}
+.rec.top{border-color:var(--acc2)}
+/* order */
+.ogrid{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:22px;padding:22px 0 34px}
+.snap{width:100%;border-radius:14px;background:#0f2329;display:block;aspect-ratio:16/9;object-fit:cover}
+table{border-collapse:collapse;width:100%;font-size:15px}
+td,th{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+td:last-child{text-align:right}
+.tot td{font-weight:700;font-size:20px;border-bottom:0}
+.qty{display:flex;align-items:center;gap:8px}
+.qty button{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg2);font-size:22px;cursor:pointer}
+.qty output{min-width:30px;text-align:center;font-weight:700;font-size:20px}
+input[type=text],input[type=email],textarea{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg2);padding:10px 12px;font-size:16px;color:var(--ink)}
+textarea{min-height:80px;resize:vertical;font:inherit}
+pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:13px;max-height:300px;overflow:auto}
+.dots{display:inline-flex;gap:4px;vertical-align:middle}.dots i{width:16px;height:16px;border-radius:4px;display:inline-block;border:1px solid rgba(255,255,255,.2)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--bone);color:#132126;padding:10px 18px;border-radius:999px;font-weight:600;opacity:0;transition:.25s;z-index:50;pointer-events:none}
+.toast.on{opacity:1;transform:translateX(-50%)}
+.box{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.box .card img{aspect-ratio:16/9}
+footer{border-top:1px solid var(--line);padding:26px 0 40px;color:var(--mut);font-size:14px}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut);font-weight:600}
+@media(max-width:1000px){.bgrid,.hero,.agrid,.ogrid,.pred{grid-template-columns:minmax(0,1fr)}.sgrid{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:1000px){.bcol{display:contents}.bcol>.stage{order:1}.bcol>.row{order:2}.bgrid>aside{order:3}.bcol>.pred{order:4}}
+@media(max-width:600px){.rec{grid-template-columns:minmax(0,1fr)}.rec img{height:160px}.hud{grid-template-columns:repeat(3,auto);gap:4px}.hud .stat:nth-child(n+4){display:none}.stat{padding:4px 8px}.stat b{font-size:15px}.camr{position:static;max-width:100%;margin-top:8px;background:var(--bg2)!important}.kv{grid-template-columns:repeat(2,minmax(0,1fr))}.steps{grid-template-columns:minmax(0,1fr)}header .w{gap:10px}.logo span{display:none}#stage-swim{height:62vh}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="w">
+  <a class="logo" href="#home"><svg viewBox="0 0 34 20" aria-hidden="true"><path d="M2 10c6-8 18-9 26-4l4-4v16l-4-4c-8 5-20 4-26-4z" fill="#efe7d6"/><circle cx="9" cy="8.5" r="1.6" fill="#0b1c21"/><path d="M14 4v12" stroke="#ef5a35" stroke-width="2"/></svg><span>Tiderip Plug Works</span></a>
+  <nav id="nav">
+    <a href="#build">Build</a><a href="#swim">Swim tank</a><a href="#advisor">Conditions</a><a href="#order" class="cta" id="navOrder">Order</a>
+  </nav>
+</div></header>
+
+<main>
+<!-- HOME -->
+<section class="view" id="v-home">
+  <div class="w hero">
+    <div>
+      <h1>Build your own striped bass plug</h1>
+      <p>Pick a classic surf shape, tune it inside proven limits, paint it to match the bait, and watch it swim before it is printed, wired and finished by hand.</p>
+      <div class="row" style="margin:18px 0 22px">
+        <a class="btn pri" href="#build">Start building</a>
+        <a class="btn" href="#advisor">Match tonight's conditions</a>
+      </div>
+      <div class="chips" id="homeChips"></div>
+    </div>
+    <div class="stage" id="stage-home"><div class="load" id="loadMsg">Loading 3D…</div></div>
+  </div>
+  <div class="band"><div class="w">
+    <h2>Seven classic shapes to start from</h2>
+    <p class="small" style="margin-bottom:18px">Each template uses published builder dimensions for its class of plug. Shapes are generic; no brand names, logos or signature paint schemes.</p>
+    <div class="gallery" id="gallery"></div>
+  </div></div>
+  <div class="w" style="padding:38px 20px">
+    <h2>How it works</h2>
+    <div class="steps">
+      <div><b>Pick a shape</b>Darter, bottle, metal lip, minnow, pencil, cupped popper or needlefish.</div>
+      <div><b>Tune it</b>Length, weight, girth and slot or lip angle, each held inside limits that still swim.</div>
+      <div><b>Paint it</b>Bait-matched schemes, patterns, scale relief, eyes and tail dressing.</div>
+      <div><b>Test and order</b>Run it in the swim tank, then order the finished plug or download the printable body.</div>
+    </div>
+  </div>
+</section>
+
+<!-- BUILD -->
+<section class="view" id="v-build">
+  <div class="w bgrid">
+    <div class="bcol" style="display:flex;flex-direction:column;gap:14px">
+      <div class="stage" id="stage-build">
+        <div class="ov top" id="viewBtns"></div>
+        <div class="ov bot"><div class="stats" id="bStats"></div></div>
+      </div>
+      <div class="row">
+        <a class="btn pri" href="#swim">Test it in the swim tank</a>
+        <a class="btn" href="#order">Review and order</a>
+        <button class="btn" id="bReset">Reset shape</button>
+        <button class="btn" id="bUndo" disabled>Undo</button>
+      </div>
+      <div class="pred">
+      <div>
+        <h3 id="predTitle">Predicted action</h3>
+        <canvas class="chart" id="predChart" aria-label="Running depth and tail swing versus retrieve speed"></canvas>
+        <p class="small" id="predNote"></p>
+      </div>
+      <div class="kv" id="predKV"></div>
+    </div>
+    </div>
+    <aside class="panel">
+      <div><b style="font-size:14px;color:var(--mut)">Template</b><div class="chips" id="tplChips" style="margin-top:6px"></div></div>
+      <div class="tabs" id="tabs"><button data-t="shape" class="on">Shape</button><button data-t="paint">Paint</button><button data-t="eyes">Eyes</button><button data-t="hw">Hardware</button></div>
+      <div class="pane on" id="pane-shape"></div>
+      <div class="pane" id="pane-paint"></div>
+      <div class="pane" id="pane-eyes"></div>
+      <div class="pane" id="pane-hw"></div>
+    </aside>
+  </div>
+</section>
+
+<!-- SWIM -->
+<section class="view" id="v-swim">
+  <div class="w" style="padding-top:18px">
+    <div class="swrap">
+      <div class="stage" id="stage-swim">
+        <div class="hud" id="hud"></div>
+        <div class="status" id="sStatus">Swimming</div>
+      </div>
+      <div class="camr" id="camBtns"></div>
+    </div>
+  </div>
+  <div class="w sgrid">
+    <div class="panel">
+      <h3 style="margin:0">Retrieve</h3>
+      <div class="seg" id="styleSeg"></div>
+      <div id="swimSliders" style="display:grid;gap:12px"></div>
+      <div class="row"><div class="seg" id="speedSeg" style="flex:1"></div><button class="btn" id="pauseBtn" style="min-width:96px">Pause</button></div>
+      <label class="tog"><input type="checkbox" id="forceTog"> Show forces (drag, lip, buoyancy, line)</label>
+    </div>
+    <div class="panel">
+      <h3 style="margin:0">Tune while it swims</h3>
+      <div id="tuneSliders" style="display:grid;gap:12px"></div>
+      <div class="row"><a class="btn" href="#build">Full builder</a><a class="btn pri" href="#order">Order this plug</a></div>
+    </div>
+    <div class="panel">
+      <h3 style="margin:0">Live trace, last 8 seconds</h3>
+      <canvas class="trace" id="trace" aria-label="Tail swing and depth over time"></canvas>
+      <p class="small" style="margin:0">Upper line: nose yaw left and right. Lower line: depth below the surface.</p>
+      <details><summary>How the swim tank works</summary>
+        <p class="small">This is a real-time model, not a filmed test or a full fluid simulation. Depth and attitude come from real forces: buoyancy from the exact printed body volume in salt water, weight, drag, the dive force of the lip or slot, and line pull. The side-to-side action is a self-sustaining oscillator whose speed follows the classic vortex-shedding rule (frequency rises with water speed and falls with lip width), with width, roll and blowout speed tuned per shape from builder rules of thumb. Changing a slider changes the forces, so the action changes the way the real plug tends to. Expect real plugs to need tuning in the water; each one is tank-tested before it ships.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- ADVISOR -->
+<section class="view" id="v-advisor">
+  <div class="w agrid">
+    <div class="panel" id="advForm">
+      <h2 style="margin:0">What are you fishing tonight?</h2>
+      <p class="small" style="margin:0">Pick the conditions. The advisor ranks the shapes, sets length, weight and angle for the water, and paints it to match the bait.</p>
+    </div>
+    <div id="advOut" style="display:flex;flex-direction:column;gap:14px"></div>
+  </div>
+</section>
+
+<!-- ORDER -->
+<section class="view" id="v-order">
+  <div class="w ogrid">
+    <div style="display:flex;flex-direction:column;gap:16px">
+      <img class="snap" id="snap" alt="Your plug">
+      <div class="panel">
+        <h3 style="margin:0">Name your plug</h3>
+        <input type="text" id="pName" placeholder="e.g. Inlet bunker darter" maxlength="40">
+        <table id="specT"></table>
+      </div>
+      <div class="panel">
+        <h3 style="margin:0">Print it yourself</h3>
+        <p class="small" style="margin:0">STL in millimetres with a 2.8 mm through-wire channel nose to tail and a ballast chamber sized for this weight. Clamshell halves print flat with no supports; lay the wire in the groove and glue.</p>
+        <div class="row"><button class="btn" id="stlWhole">Download whole body STL</button><button class="btn" id="stlHalves">Download clamshell halves STL</button></div>
+        <p class="small" id="stlMsg" style="margin:0"></p>
+        <table id="buildT"></table>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:16px">
+      <div class="panel">
+        <h3 style="margin:0">Your order</h3>
+        <table id="priceT"></table>
+        <div class="row" style="justify-content:space-between"><span style="font-weight:600">Quantity</span><div class="qty"><button id="qm" aria-label="Fewer">−</button><output id="qv">1</output><button id="qp" aria-label="More">+</button></div></div>
+        <p class="small" style="margin:0">Sample pricing. Three or more of one design take 10% off.</p>
+      </div>
+      <form class="panel" id="oForm">
+        <h3 style="margin:0">Request this plug</h3>
+        <input type="text" id="oN" placeholder="Your name" required>
+        <input type="email" id="oE" placeholder="Email" required>
+        <textarea id="oNotes" placeholder="Anything else: rush, split rings, hook brand, gift note"></textarea>
+        <button class="btn pri" type="submit">Prepare order request</button>
+        <div id="oOut"></div>
+      </form>
+      <div class="panel">
+        <div class="row" style="justify-content:space-between"><h3 style="margin:0">Tackle box</h3><button class="btn" id="saveBox">Save this design</button></div>
+        <div class="box" id="box"></div>
+        <p class="small" style="margin:0">Saved in this browser only.</p>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+<footer><div class="w">Tiderip Plug Works · Custom surf plugs, printed in ASA, through-wired in stainless and finished in epoxy. Shapes are generic classes of plug; action shown is a model prediction.</div></footer>
+<div class="toast" id="toast"></div>
+
+<script src="js/three.min.js"></script>
+<script src="js/OrbitControls.js"></script>
+<script src="js/RoomEnvironment.js"></script>
+<script src="js/data.js"></script>
+<script src="js/geo.js"></script>
+<script src="js/paint.js"></script>
+<script src="js/model.js"></script>
+<script src="js/phys.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
