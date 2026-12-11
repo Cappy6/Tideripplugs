@@ -130,14 +130,32 @@ window.P = window.P || {};
     return {
       tpl, len: T.len[1], girth: 1, wt: T.wt, angle: T.angle.def, lipS: 1, ballast: 0,
       paint: { bait: bait || 'bunker', back: b.back, side: b.side, belly: b.belly, pattern: b.pattern, pat: b.pat,
-        chrome: b.chrome, finish: b.finish, blend: b.blend, gill: b.gill, head: b.head, scales: true, scaleSize: 1 },
+        chrome: b.chrome, finish: b.finish, blend: b.blend, gill: b.gill, head: b.head, scales: b.grp === 'bait', scaleSize: 1 },
       eye: { pos: tpl === 'pencil' || tpl === 'needle' ? .1 : .13, up: .3, size: 8, iris: '#e9c21a', style: '3d' },
       hw: { hook: T.hook, finish: 'tinned', dress: tpl === 'darter' || tpl === 'needle' ? 'bucktail' : 'none', dressColor: '#f1eee6', tail: true },
-      name: ''
+      name: '', blank: false
     };
   };
   P.applyBait = function (cfg, key) {
     const b = P.BAITS[key];
-    Object.assign(cfg.paint, { bait: key, back: b.back, side: b.side, belly: b.belly, pattern: b.pattern, pat: b.pat, chrome: b.chrome, finish: b.finish, blend: b.blend, gill: b.gill, head: b.head });
+    Object.assign(cfg.paint, { bait: key, back: b.back, side: b.side, belly: b.belly, pattern: b.pattern, pat: b.pat, chrome: b.chrome, finish: b.finish, blend: b.blend, gill: b.gill, head: b.head, scales: b.grp === 'bait' });
+  };
+
+  // Paint is priced by how much bench time the scheme takes.
+  P.TIERS = { solid: { name: 'Solid or two-tone paint', add: 0 }, pattern: { name: 'Pattern paint', add: 8 }, full: { name: 'Full bait-match paint', add: 18 } };
+  const DETAILED = { spots: 1, tiger: 1, vermic: 1, mesh: 1 };
+  P.paintTier = function (cfg) {
+    const p = cfg.paint, pat = p.pattern !== 'none';
+    const k = DETAILED[p.pattern] || (pat && p.scales) ? 'full' : (pat || p.scales) ? 'pattern' : 'solid';
+    return Object.assign({ key: k }, P.TIERS[k]);
+  };
+  P.blankPrice = T => Math.max(20, Math.round(T.price * .5));
+  // What a blank looks like: primed white, no eyes, no hooks.
+  P.viewCfg = function (cfg) {
+    if (!cfg.blank) return cfg;
+    const c = JSON.parse(JSON.stringify(cfg));
+    Object.assign(c.paint, { back: '#efeeea', side: '#f1f0ec', belly: '#f3f2ee', pattern: 'none', chrome: 0, finish: 'matte', gill: false, head: 'none', scales: false });
+    c.eye.style = 'none'; c.hw.dress = 'none'; c.noHooks = true;
+    return c;
   };
 })(window.P);

@@ -97,6 +97,7 @@
 
   let paintCache = { key: '', tex: null };
   M.build = function (cfg) {
+    cfg = P.viewCfg(cfg);
     const T = P.T[cfg.tpl];
     const grp = new THREE.Group();
     const geo = P.geo.body(cfg, 80), dm = geo.userData.dims;
@@ -187,10 +188,10 @@
       const loop = wireLoop(.07); loop.position.copy(p); grp.add(loop);
       const ring = splitRing(ringR);
       const piv = new THREE.Group(); piv.position.copy(p).add(V3(tail ? -.06 : 0, tail ? 0 : -.06, 0)); grp.add(piv);
+      piv.userData.tail = tail; hooks.push(piv);
+      if (cfg.noHooks) return { piv };
       ring.position.set(0, -ringR, 0); piv.add(ring);
       const tr = new THREE.Mesh(tg, hm); tr.position.y = -2 * ringR + .02; tr.rotation.y = tail ? Math.PI / 6 : 0; tr.castShadow = true; piv.add(tr);
-      piv.userData.tail = tail;
-      hooks.push(piv);
       return { piv, tr };
     };
     for (const t of T.hangers) {

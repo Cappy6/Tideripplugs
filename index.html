@@ -64,6 +64,8 @@ nav a.cta{background:var(--ink);color:#fff;border-radius:4px;margin-left:10px;bo
 .prod{display:flex;flex-direction:column;gap:3px;text-align:left;background:none;border:0;padding:0;cursor:pointer}
 .prod img{width:100%;aspect-ratio:4/3;object-fit:cover;background:#ecece8;border-radius:6px;display:block;margin-bottom:10px;transition:transform .25s}
 .prod:hover img{transform:scale(1.015)}
+.prod.alt{background:var(--ink);color:#fff;border-radius:6px;aspect-ratio:auto;justify-content:flex-end;padding:22px;text-decoration:none;align-self:stretch}
+.prod.alt div{display:flex;flex-direction:column;gap:6px}.prod.alt span{color:#c9d1d6}.prod.alt i{margin-top:10px;text-decoration:underline;text-underline-offset:3px}
 .prod b{font-family:Archivo,sans-serif;font-size:17px}
 .prod span{font-size:14px;color:var(--mut)}
 .prod i{font-style:normal;font-size:14px;font-weight:600;margin-top:2px}
@@ -74,6 +76,10 @@ nav a.cta{background:var(--ink);color:#fff;border-radius:4px;margin-left:10px;bo
 .banner p{color:#dbe8ea}
 .banner .btn{border-color:#fff;background:#fff}
 .banner .btn:hover{background:transparent;color:#fff}
+.math{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.math div{background:#fff;padding:22px;color:#3d444b;font-size:15px}
+.math span{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin-bottom:8px}
+.math b{display:block;font-family:Archivo,sans-serif;font-size:21px;color:var(--ink);margin-bottom:6px}
 .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px}
 .steps div{border-top:1px solid var(--ink);padding-top:14px;color:#3d444b}
 .steps b{font-family:Archivo,sans-serif;font-size:19px;display:block;color:var(--ink);margin-bottom:4px}
@@ -203,7 +209,9 @@ pre{white-space:pre-wrap;background:var(--soft);border:1px solid var(--line);bor
  .facts .w{grid-template-columns:repeat(2,minmax(0,1fr))}
  .facts .w>div:nth-child(3){border-left:0;padding-left:0}
  .facts .w>div:nth-child(n+3){border-top:1px solid var(--line)}
- .steps,.fgrid{grid-template-columns:minmax(0,1fr)}
+ .steps,.fgrid,.math{grid-template-columns:minmax(0,1fr)}
+ .np{display:none}
+ #bStats .stat:nth-child(-n+2),#homeStats .stat:nth-child(-n+2){display:none}
  .rec{grid-template-columns:minmax(0,1fr)}.rec img{height:190px}
  .sec{padding-top:40px;padding-bottom:40px}
  .panel{padding:14px}
@@ -236,7 +244,7 @@ pre{white-space:pre-wrap;background:var(--soft);border:1px solid var(--line);bor
       <span class="lab">Start with a shape</span>
       <div class="chips" id="homeChips"></div>
     </div>
-    <div class="stage" id="stage-home"><div class="load" id="loadMsg">Loading the 3D viewer…</div></div>
+    <div class="stage" id="stage-home"><div class="load" id="loadMsg">Loading the 3D viewer…</div><div class="ov bot"><div class="stats" id="homeStats"></div></div></div>
   </div>
   <div class="facts"><div class="w">
     <div><b>Through-wired</b>.051 stainless, nose to tail</div>
@@ -253,12 +261,21 @@ pre{white-space:pre-wrap;background:var(--soft);border:1px solid var(--line);bor
       <div class="t"><h2>See it swim before you order.</h2><p>The swim tank runs your exact plug on a retrieve. Change the angle or the weight and watch the action change.</p><a class="btn" href="#swim">Open the swim tank</a></div>
     </div>
   </div>
+  <div class="w sec" style="padding-bottom:0">
+    <div class="sech"><h2 style="margin:0">Numbers you can check</h2><p>Change the plug and every figure updates.</p></div>
+    <div class="math">
+      <div><span>Float or sink</span><b>Measured from the shape</b>We take the exact volume of your plug, weigh it against salt water, and tell you whether it floats, suspends or sinks, and how fast.</div>
+      <div><span>Cast distance</span><b>Flight with drag</b>Each cast is flown through still air with the drag of the plug and the line it tows, for an average caster with a 10 ft rod and 30 lb braid.</div>
+      <div><span>Swim action</span><b>Modelled per shape</b>Depth, wobble and tail swing come from a swim model set up for each class of plug. It responds to retrieve speed, weight, lip and angle.</div>
+    </div>
+    <p class="small" style="margin:18px 0 0">These are projections for comparing one build against another. Your rod, line, wind and water will move the real numbers.</p>
+  </div>
   <div class="w sec">
     <h2>How it works</h2>
     <div class="steps">
       <div><b>1. Shape it</b>Pick a darter, bottle, metal lip, minnow, pencil, popper or needlefish, then set length, weight and angle inside limits that still swim.</div>
       <div><b>2. Paint it</b>Choose a bait match or a classic surf color, add a pattern and scale finish, and place the eyes.</div>
-      <div><b>3. Test and order</b>Run it in the swim tank, check the predicted depth and action, and send us the build.</div>
+      <div><b>3. Test and order</b>Run it in the swim tank, check the projected depth, action and cast, and send us the build.</div>
     </div>
   </div>
 </section>
@@ -346,6 +363,39 @@ pre{white-space:pre-wrap;background:var(--soft);border:1px solid var(--line);bor
 </section>
 
 <!-- ORDER -->
+<section class="view" id="v-maker">
+  <div class="w ogrid">
+    <div class="ocol">
+      <div class="panel">
+        <h3 style="margin:0">Shop bench</h3>
+        <p class="small" style="margin:0">Private tools for building an order. Paste the design code from a customer's request to load their plug, or work from the plug currently in the builder.</p>
+        <textarea id="mCode" placeholder="Paste a design code"></textarea>
+        <div class="row"><button class="btn pri" id="mLoad" type="button">Load design</button><span class="small" id="mMsg"></span></div>
+        <table id="mSpec"></table>
+      </div>
+      <div class="panel">
+        <h3 style="margin:0">Decal sheet</h3>
+        <p class="small" style="margin:0" id="decNote"></p>
+        <img id="decPrev" alt="Decal sheet preview" style="width:100%;border:1px solid var(--line);border-radius:4px;display:none">
+        <div class="row"><button class="btn pri" id="decDl" type="button">Download decal sheet (PNG)</button></div>
+        <p class="small" id="decMsg" style="margin:0"></p>
+      </div>
+    </div>
+    <div class="ocol">
+      <div class="panel">
+        <h3 style="margin:0">Print files</h3>
+        <p class="small" style="margin:0">STL in millimetres with a 2.8 mm through-wire channel nose to tail and a ballast chamber sized for this weight. Clamshell halves print flat with no supports; lay the wire in the groove and glue.</p>
+        <div class="row"><button class="btn" id="stlWhole" type="button">Download whole body STL</button><button class="btn" id="stlHalves" type="button">Download clamshell halves STL</button></div>
+        <p class="small" id="stlMsg" style="margin:0"></p>
+        <table id="buildT"></table>
+      </div>
+      <div class="panel">
+        <h3 style="margin:0">Bench steps</h3>
+        <ol class="small" id="mSteps" style="margin:0;padding-left:18px;display:grid;gap:6px"></ol>
+      </div>
+    </div>
+  </div>
+</section>
 <section class="view" id="v-order">
   <div class="w ogrid">
     <div class="ocol">
@@ -355,20 +405,13 @@ pre{white-space:pre-wrap;background:var(--soft);border:1px solid var(--line);bor
         <input type="text" id="pName" placeholder="e.g. Inlet bunker darter" maxlength="40">
         <table id="specT"></table>
       </div>
-      <div class="panel">
-        <h3 style="margin:0">Maker file</h3>
-        <p class="small" style="margin:0">STL in millimetres with a 2.8 mm through-wire channel nose to tail and a ballast chamber sized for this weight. Clamshell halves print flat with no supports; lay the wire in the groove and glue.</p>
-        <div class="row"><button class="btn" id="stlWhole">Download whole body STL</button><button class="btn" id="stlHalves">Download clamshell halves STL</button></div>
-        <p class="small" id="stlMsg" style="margin:0"></p>
-        <table id="buildT"></table>
-      </div>
     </div>
     <div class="ocol">
       <div class="panel">
         <h3 style="margin:0">Your order</h3>
         <table id="priceT"></table>
         <div class="row" style="justify-content:space-between"><span style="font-weight:600">Quantity</span><div class="qty"><button id="qm" aria-label="Fewer">−</button><output id="qv">1</output><button id="qp" aria-label="More">+</button></div></div>
-        <p class="small" style="margin:0">Sample pricing. Three or more of one design take 10% off.</p>
+        <p class="small" style="margin:0">Sample pricing. Paint is priced by detail. Three or more of one design take 10% off.</p>
       </div>
       <form class="panel" id="oForm">
         <h3 style="margin:0">Request this plug</h3>

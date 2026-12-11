@@ -8,6 +8,33 @@
   const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   const cl = (v, a, b) => Math.max(a, Math.min(b, v));
 
+  /* Cast distance: point-mass flight with gravity, air drag on the plug, and drag from the line it tows.
+     Launch speed falls with plug weight for a fixed caster (rod tip speed limit plus arm/rod inertia).
+     Flight drag coefficients are per shape (a tail-heavy pencil flies end-on, a metal lip tumbles). */
+  const FLY = { darter: .62, bottle: .8, metallip: .95, minnow: .7, pencil: .42, cupped: .66, needle: .46 };
+  F.CASTER = { Vt: 56, M: .075, angle: 40, h: 2.4, line: .00028, Cf: .011, T0: .22 };
+  F.cast = function (cfg, o) {
+    const C = Object.assign({}, F.CASTER, o || {});
+    const T = P.T[cfg.tpl], dm = P.geo.dims(cfg), bal = cfg.ballast || 0, lip = cfg.lipS || 1;
+    const m = cfg.wt * OZ;
+    const Af = Math.PI * dm.R * dm.R * dm.hS * dm.wS * IN * IN;
+    let cd = FLY[cfg.tpl] * (1 - .1 * bal);
+    if (cfg.tpl === 'pencil') cd *= 1.25 - .5 * cfg.angle / 100;      // more tail weight, cleaner flight
+    let CdA = cd * Af;
+    if (T.lip) CdA += .9 * T.lip.w * T.lip.l * lip * lip * IN * IN * (T.lip.type === 'metal' ? 1 : .6);
+    if (!cfg.blank && cfg.hw.dress !== 'none' && cfg.hw.tail) CdA += (cfg.hw.dress === 'bucktail' ? .1 : .06) * Af;
+    const v0 = C.Vt / Math.sqrt(1 + m / C.M), a = C.angle * Math.PI / 180, rho = 1.2, g = 9.81, dt = .004;
+    let x = 0, y = C.h, vx = v0 * Math.cos(a), vy = v0 * Math.sin(a), s = 0, t = 0;
+    while (y > 0 && t < 12) {
+      const v = Math.hypot(vx, vy);
+      const Fd = .5 * rho * v * v * (CdA + C.Cf * Math.PI * C.line * s) + C.T0;
+      vx -= Fd / m * vx / v * dt; vy -= (g + Fd / m * vy / v) * dt;
+      x += vx * dt; y += vy * dt; s += v * dt; t += dt;
+    }
+    const yd = x * 1.0936;
+    return { yd, lo: Math.round(yd * .9 / 5) * 5, hi: Math.round(yd * 1.1 / 5) * 5, v0, mph: v0 * 2.237, time: t };
+  };
+
   F.derive = function (cfg) {
     const T = P.T[cfg.tpl], S = T.swim, dm = P.geo.dims(cfg), vg = P.geo.volume(cfg);
     const L = cfg.len, W = cfg.wt;

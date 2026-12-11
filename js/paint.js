@@ -146,7 +146,8 @@
       g.beginPath();
       for (let k = 0; k <= 16; k++) { const e = .55 - k / 16 * 1.1; const xx = (gillU - .018 * Math.cos((k / 16 - .5) * Math.PI)) * W; k ? g.lineTo(xx, Y(e)) : g.moveTo(xx, Y(e)); }
       g.stroke();
-      g.fillStyle = 'rgba(0,0,0,.07)'; g.fillRect((gillU - .07) * W, Y(.55), .07 * W, Y(-.55) - Y(.55));
+      gr = g.createLinearGradient((gillU - .07) * W, 0, (gillU - .012) * W, 0); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.09)');
+      g.fillStyle = gr; g.beginPath(); g.ellipse((gillU - .012) * W, Y(0), .058 * W, (Y(-.55) - Y(.55)) / 2, 0, Math.PI / 2, Math.PI * 1.5); g.fill();
     }
 
     // Scale relief (also faintly in the paint)
@@ -181,6 +182,52 @@
       for (let i = 0; i < 9000; i++) { o.fillStyle = `rgb(0,${40 + r() * 60 | 0},${200 + r() * 55 | 0})`; o.fillRect(r() * W, r() * Hh, 2, 2); }
     }
     return { map: compose(half), orm: compose(orm), bump: p.scales ? compose(bump) : null };
+  };
+
+  /* Printable waterslide decal sheet: the paint unwrapped into one flat decal per side, true size at 300 dpi on US Letter. */
+  C.decalSheet = function (cfg, title) {
+    const DPI = 300, PW = 2550, PH = 3300, M = 150;
+    const dm = P.geo.dims(cfg), L = dm.L, map = C.build(cfg, dm).map;
+    const n = Math.round(L * DPI), k = Math.PI * (dm.hS + dm.wS) / 2 * DPI;
+    let hMax = 0; const hs = new Float32Array(n);
+    for (let i = 0; i < n; i++) { hs[i] = Math.max(2, dm.rAt((i + .5) / DPI) * k); if (hs[i] > hMax) hMax = hs[i]; }
+    const dh = Math.ceil(hMax) + 8, one = canvas(n, dh), o = one.getContext('2d'), cy = dh / 2;
+    o.imageSmoothingQuality = 'high';
+    const sw = Math.max(1, W / n);
+    for (let i = 0; i < n; i++) o.drawImage(map, Math.min(W - sw, i / n * W), 0, sw, Hh, i, cy - hs[i] / 2, 1, hs[i]);
+    // cut line
+    o.strokeStyle = 'rgba(90,90,90,.55)'; o.lineWidth = 1.5; o.beginPath();
+    for (let i = 0; i < n; i += 4) o.lineTo(i, cy - hs[i] / 2);
+    for (let i = n - 1; i >= 0; i -= 4) o.lineTo(i, cy + hs[i] / 2);
+    o.closePath(); o.stroke();
+    // eye position ring
+    if (cfg.eye.style !== 'none') {
+      const ex = cfg.eye.pos * L * DPI, eh = hs[Math.min(n - 1, Math.round(ex))];
+      const ey = cy - eh / 2 + Math.acos(Math.max(-.85, Math.min(.85, cfg.eye.up))) / Math.PI * eh, er = cfg.eye.size / 25.4 / 2 * DPI;
+      o.strokeStyle = 'rgba(60,60,60,.8)'; o.lineWidth = 2; o.beginPath(); o.arc(ex, ey, er, 0, 7); o.stroke();
+      o.beginPath(); o.moveTo(ex - 8, ey); o.lineTo(ex + 8, ey); o.moveTo(ex, ey - 8); o.lineTo(ex, ey + 8); o.stroke();
+    }
+    const pg = canvas(PW, PH), g = pg.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, PW, PH);
+    g.fillStyle = '#111'; g.textBaseline = 'top';
+    g.font = '600 54px Helvetica, Arial, sans-serif'; g.fillText(title || 'Decal sheet', M, M);
+    g.font = '34px Helvetica, Arial, sans-serif'; g.fillStyle = '#333';
+    g.fillText('Print at 100% scale (turn off fit to page) on clear waterslide decal paper. Body must be primed white.', M, M + 80);
+    g.fillText('Check: the bar below must measure exactly 2 inches. Cut just inside the grey line.', M, M + 126);
+    g.fillStyle = '#111'; g.fillRect(M, M + 190, 600, 10); g.fillRect(M, M + 176, 3, 38); g.fillRect(M + 597, M + 176, 3, 38); g.fillRect(M + 299, M + 182, 2, 26);
+    g.font = '30px Helvetica, Arial, sans-serif'; g.fillText('2 in', M + 620, M + 180);
+    let y = M + 270; const rowH = dh + 80, sets = (PH - M - y) >= rowH * 4 ? 2 : 1;
+    const x0 = M + Math.max(0, (PW - 2 * M - n) / 2);
+    for (let s = 0; s < sets; s++) {
+      for (const side of [0, 1]) {
+        g.fillStyle = '#444'; g.font = '30px Helvetica, Arial, sans-serif';
+        g.fillText((side ? 'Right side, nose points right' : 'Left side, nose points left') + (sets > 1 && s ? ' (spare)' : '') + '. Back edge is at the top.', M, y);
+        if (side) { g.save(); g.translate(x0 + n, y + 44); g.scale(-1, 1); g.drawImage(one, 0, 0); g.restore(); }
+        else g.drawImage(one, x0, y + 44);
+        y += rowH;
+      }
+    }
+    return pg;
   };
 
   function ell(g, x, y, rx, ry, fill) {

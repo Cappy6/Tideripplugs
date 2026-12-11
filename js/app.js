@@ -28,13 +28,20 @@
     refreshStats();
     schedulePredict();
     if (kind === 'tpl') { renderShape(); renderHW(); }
+    updTier();
+  }
+  function updTier() {
+    $('#navOrder').innerHTML = 'Order<span class="np"> · $' + price().each + '</span>';
+    const n = $('#tierNote'); if (!n) return;
+    const t = P.paintTier(cfg);
+    n.textContent = t.name + (t.add ? ', adds $' + t.add : ', included in the base price');
   }
 
   // ---------- routing ----------
   let route = 'home';
   function go() {
     const h = (location.hash || '#home').slice(1);
-    route = ['home', 'build', 'swim', 'advisor', 'order'].includes(h) ? h : 'home';
+    route = ['home', 'build', 'swim', 'advisor', 'order', 'maker'].includes(h) ? h : 'home';
     $$('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + route));
     $$('#nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + route));
     if (!gl) { $$('.stage').forEach(s => s.innerHTML = '<div class="load">3D needs WebGL, which this browser has turned off.</div>'); }
@@ -47,6 +54,7 @@
       } else P.R.active = null;
     }
     if (route === 'order') renderOrder();
+    if (route === 'maker') renderMaker();
     if (route === 'advisor') runAdvisor();
     if (route === 'build') drawPred();
     window.scrollTo(0, 0);
@@ -113,9 +121,10 @@
   function refreshStats() {
     const d = P.phys.derive(cfg);
     const st = d.buoy === 'Sinks' ? `Sinks ${d.vTerm.toFixed(1)} ft/s` : d.buoy === 'Floats' ? 'Floats' : 'Suspends';
-    const base = [['Length', fmtIn(cfg.len)], ['Weight', fmtOz(cfg.wt)], ['In salt water', st]];
-    const draw = extra => $('#bStats').innerHTML = base.concat(extra).map(([a, b]) => `<div class="stat">${a}<b>${esc(b)}</b></div>`).join('');
-    if ($('#bStats').children.length < 4) draw([]);
+    const ca = P.phys.cast(cfg);
+    const base = [['Length', fmtIn(cfg.len)], ['Weight', fmtOz(cfg.wt)], ['In salt water', st], ['Casts about', ca.lo + '–' + ca.hi + ' yd']];
+    const draw = extra => { const h = base.concat(extra).map(([a, b]) => `<div class="stat">${a}<b>${esc(b)}</b></div>`).join(''); $('#bStats').innerHTML = h; $('#homeStats').innerHTML = h; };
+    if ($('#bStats').children.length < 5) draw([]);
     clearTimeout(statT);
     statT = setTimeout(() => {
       if (d.kind !== 'sub') return draw([['Action', d.kind === 'walk' ? 'Walks on top' : 'Pops on top']]);
@@ -127,14 +136,24 @@
   // ---------- paint pane ----------
   function renderPaint() {
     const el = $('#pane-paint'), p = cfg.paint;
-    el.innerHTML = `<div><span class="lab">Match the bait</span><div class="swatches" id="baitSw"></div></div>
+    const kindRow = `<div><span class="lab">Order it as</span><div class="seg" id="kindSeg"></div></div>`;
+    const setKind = k => { pushUndo(); cfg.blank = k === 'blank'; renderPaint(); renderEyes(); renderHW(); changed(); };
+    if (cfg.blank) {
+      el.innerHTML = kindRow + `<p class="small" style="margin:0">An unpainted blank is printed, sealed, through-wired and primed white, ready for your own paint. It ships without eyes, hooks or clear coat. $${P.blankPrice(P.T[cfg.tpl])} for this shape.</p>`;
+      seg($('#kindSeg'), [['finished', 'Finished plug'], ['blank', 'Unpainted blank']], 'blank', setKind);
+      return;
+    }
+    el.innerHTML = kindRow + `<div><span class="lab">Match the bait</span><div class="swatches" id="baitSw"></div></div>
       <div><span class="lab">Surf classics</span><div class="swatches" id="classicSw"></div></div>
       <div class="colors"><label>Back<input type="color" id="cBack"></label><label>Sides<input type="color" id="cSide"></label><label>Belly<input type="color" id="cBelly"></label><label>Pattern<input type="color" id="cPat"></label></div>
       <div><span class="lab">Pattern</span><div class="seg" id="patSeg"></div></div>
       <div><span class="lab">Finish</span><div class="seg" id="finSeg"></div></div>
       <div id="pSl" style="display:grid;gap:12px"></div>
       <div class="row"><label class="tog"><input type="checkbox" id="tScales"> Scale relief</label><label class="tog"><input type="checkbox" id="tGill"> Red gill slash</label></div>
-      <div><span class="lab">Head</span><div class="seg" id="headSeg"></div></div>`;
+      <div><span class="lab">Head</span><div class="seg" id="headSeg"></div></div>
+      <p class="small" style="margin:0"><b>Paint level:</b> <span id="tierNote"></span></p>`;
+    seg($('#kindSeg'), [['finished', 'Finished plug'], ['blank', 'Unpainted blank']], 'finished', setKind);
+    updTier();
     for (const [id, grp] of [['#baitSw', 'bait'], ['#classicSw', 'classic']]) {
       const sw = $(id);
       sw.innerHTML = P.BAIT_ORDER.filter(k => P.BAITS[k].grp === grp).map(k => { const b = P.BAITS[k]; return `<button class="sw ${p.bait === k ? 'on' : ''}" data-k="${k}"><i style="background:linear-gradient(${b.back} 0 34%,${b.side} 34% 68%,${b.belly} 68%)"></i>${b.name}</button>`; }).join('');
@@ -157,6 +176,7 @@
   // ---------- eyes pane ----------
   function renderEyes() {
     const el = $('#pane-eyes'), e = cfg.eye;
+    if (cfg.blank) { el.innerHTML = '<p class="small" style="margin:0">Blanks ship without eyes. Choose a finished plug on the Paint tab to add them.</p>'; return; }
     el.innerHTML = `<div><span class="lab">Eye style</span><div class="seg" id="eyeSeg"></div></div>
       <div class="colors" style="grid-template-columns:repeat(5,minmax(0,1fr))" id="irisSw"></div><div id="eSl" style="display:grid;gap:12px"></div>`;
     seg($('#eyeSeg'), [['3d', '3D domed'], ['painted', 'Painted'], ['none', 'None']], e.style, k => { pushUndo(); e.style = k; changed(); });
@@ -173,6 +193,7 @@
   // ---------- hardware pane ----------
   function renderHW() {
     const el = $('#pane-hw'), h = cfg.hw;
+    if (cfg.blank) { el.innerHTML = '<p class="small" style="margin:0">Blanks are through-wired with the belly and tail loops in place, and ship without hooks or split rings.</p>'; return; }
     el.innerHTML = `<div><span class="lab">Treble size (4X strong)</span><div class="seg" id="hookSeg"></div></div>
       <div><span class="lab">Hook finish</span><div class="seg" id="hfSeg"></div></div>
       <label class="tog"><input type="checkbox" id="tTail"> Tail treble</label>
@@ -427,8 +448,10 @@
 
   // ---------- order ----------
   function price() {
-    const T = P.T[cfg.tpl], p = cfg.paint, items = [[T.name + ' body, wired and finished', T.price]];
-    if (p.scales) items.push(['Scale relief', 4]);
+    const T = P.T[cfg.tpl], p = cfg.paint, tier = P.paintTier(cfg);
+    const items = cfg.blank ? [[T.name + ' blank, sealed, wired and primed', P.blankPrice(T)]] : [[T.name + ', wired, rigged and clear coated', T.price]];
+    if (cfg.blank) { const sub = items[0][1] * qty, disc = qty >= 3 ? Math.round(sub * .1) : 0; return { items, each: items[0][1], sub, disc, total: sub - disc }; }
+    if (tier.add) items.push([tier.name, tier.add]);
     if (p.finish === 'pearl' || p.finish === 'flake') items.push([P.FINISHES[p.finish] + ' finish', 5]);
     if (cfg.eye.style === '3d') items.push(['3D domed eyes', 2]);
     if (cfg.hw.dress === 'bucktail') items.push(['Bucktail tail', 6]);
@@ -443,16 +466,17 @@
     return [['Shape', T.name], ['Length', fmtIn(cfg.len)], ['Body diameter', fmtIn(d.dm.D)], ['Finished weight', fmtOz(cfg.wt) + ' (' + Math.round(cfg.wt * 28.35) + ' g)'],
       [T.angle.label, T.angle.unit === 'in' ? cfg.angle.toFixed(2) + ' in' : (+cfg.angle).toFixed(T.angle.step < 1 ? 1 : 0) + T.angle.unit],
       ['In salt water', d.buoy === 'Sinks' ? 'Sinks about ' + d.vTerm.toFixed(1) + ' ft/s' : d.buoy],
-      ['Paint', (P.BAITS[cfg.paint.bait] ? P.BAITS[cfg.paint.bait].name : 'Custom') + ', ' + P.PATTERNS[cfg.paint.pattern].toLowerCase() + ', ' + P.FINISHES[cfg.paint.finish].toLowerCase()],
+      ['Projected cast', (c => c.lo + ' to ' + c.hi + ' yd, no wind')(P.phys.cast(cfg))],
+      ...(cfg.blank ? [['Finish', 'Unpainted blank, primed white, no eyes or hooks']] : [['Paint', (P.BAITS[cfg.paint.bait] ? P.BAITS[cfg.paint.bait].name : 'Custom') + ', ' + P.PATTERNS[cfg.paint.pattern].toLowerCase() + ', ' + P.FINISHES[cfg.paint.finish].toLowerCase()],
       ['Eyes', cfg.eye.style === 'none' ? 'None' : cfg.eye.size + ' mm ' + (cfg.eye.style === '3d' ? '3D' : 'painted')],
-      ['Hooks', (T.hangers.length + (cfg.hw.tail ? 1 : 0)) + ' × ' + cfg.hw.hook + ' 4X trebles, ' + (cfg.hw.finish === 'black' ? 'black nickel' : 'tinned') + (cfg.hw.dress !== 'none' ? ', ' + cfg.hw.dress + ' tail' : '')]];
+      ['Hooks', (T.hangers.length + (cfg.hw.tail ? 1 : 0)) + ' × ' + cfg.hw.hook + ' 4X trebles, ' + (cfg.hw.finish === 'black' ? 'black nickel' : 'tinned') + (cfg.hw.dress !== 'none' ? ', ' + cfg.hw.dress + ' tail' : '')]])];
   }
   function renderOrder() {
     if (gl) { try { $('#snap').src = P.R.studio.snapshot(1280, 720); } catch (e) { } }
     $('#pName').value = cfg.name || '';
     $('#specT').innerHTML = specRows().map(([a, b]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join('') +
-      `<tr><td>Colors</td><td><span class="dots">${['back', 'side', 'belly', 'pat'].map(k => `<i style="background:${esc(cfg.paint[k])}"></i>`).join('')}</span></td></tr>`;
-    renderPrice(); renderBuild(); renderBox();
+      (cfg.blank ? '' : `<tr><td>Colors</td><td><span class="dots">${['back', 'side', 'belly', 'pat'].map(k => `<i style="background:${esc(cfg.paint[k])}"></i>`).join('')}</span></td></tr>`);
+    renderPrice(); renderBox();
   }
   function renderPrice() {
     const p = price();
@@ -460,7 +484,7 @@
       (qty > 1 ? `<tr><td>× ${qty}</td><td>$${p.sub}</td></tr>` : '') + (p.disc ? `<tr><td>Three or more</td><td>−$${p.disc}</td></tr>` : '') +
       `<tr class="tot"><td>Total</td><td>$${p.total}</td></tr>`;
     $('#qv').textContent = qty;
-    $('#navOrder').textContent = 'Order · $' + p.each;
+    $('#navOrder').innerHTML = 'Order<span class="np"> · $' + p.each + '</span>';
   }
   $('#qm').onclick = () => { qty = Math.max(1, qty - 1); renderPrice(); };
   $('#qp').onclick = () => { qty = Math.min(50, qty + 1); renderPrice(); };
@@ -493,17 +517,57 @@
       buf = P.geo.stl([{ tris: s.tris }]);
     }
     const fn = `${name}-${cfg.len}in-${half ? 'halves' : 'body'}.stl`;
-    const msg = $('#stlMsg');
+    return saveFile(fn, new Blob([buf], { type: 'model/stl' }), $('#stlMsg'));
+  }
+  async function saveFile(fn, blob, msg) {
     const d = await getDl();
     if (d) {
-      try { await d.save({ filename: fn, data: new Blob([buf]) }); msg.textContent = 'Saved ' + fn; return; }
+      try { await d.save({ filename: fn, data: blob }); msg.textContent = 'Saved ' + fn; return; }
       catch (e) { if (e && e.code === 'declined') { msg.textContent = 'Download cancelled.'; return; } }
     }
     try {
-      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buf], { type: 'model/stl' })); a.download = fn; document.body.append(a); a.click(); a.remove();
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fn; document.body.append(a); a.click(); a.remove();
       msg.textContent = 'If nothing downloaded, this view blocks downloads; open the page in a browser tab.';
     } catch (e) { msg.textContent = 'Downloads are not available in this view.'; }
   }
+  // ---------- shop bench (maker page, not linked from the store) ----------
+  const fileName = () => (cfg.name || P.T[cfg.tpl].name).replace(/[^a-z0-9]+/gi, '-').toLowerCase().replace(/^-|-$/g, '') || 'plug';
+  let decal = null;
+  function renderMaker() {
+    const T = P.T[cfg.tpl], tier = P.paintTier(cfg);
+    $('#mSpec').innerHTML = specRows().map(([a, b]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join('');
+    renderBuild();
+    decal = null;
+    const prev = $('#decPrev'), btn = $('#decDl');
+    if (cfg.blank) { prev.style.display = 'none'; btn.disabled = true; $('#decNote').textContent = 'This order is an unpainted blank, so there is no decal.'; }
+    else {
+      btn.disabled = false;
+      $('#decNote').textContent = (tier.key === 'solid' ? 'This is a plain scheme that is quicker to spray, but the sheet is here if you want it. ' : '') + 'One decal per side, true size, with a spare set when it fits. Silver flash and pearl do not print: spray those on the body first, then lay the decal over them.';
+      try {
+        decal = P.paint.decalSheet(cfg, `${cfg.name || T.name}, ${fmtIn(cfg.len)}`);
+        const pv = document.createElement('canvas'); pv.width = 850; pv.height = 1100; pv.getContext('2d').drawImage(decal, 0, 0, 850, 1100);
+        prev.src = pv.toDataURL('image/jpeg', .85); prev.style.display = 'block';
+      } catch (e) { prev.style.display = 'none'; $('#decMsg').textContent = 'Could not draw the decal sheet in this browser.'; }
+    }
+    const b = P.phys.buildSheet(cfg);
+    const steps = ['Print the clamshell halves in white ASA, flat side down.', 'Lay the .051 wire in the groove with the belly swivels, ' + (b.ballast > 0 ? 'fill the ballast chamber with ' + Math.round(b.ballast) + ' g of shot in epoxy, ' : '') + 'and glue the halves.', 'Sand the seam, seal, and prime white.'];
+    if (!cfg.blank) steps.push(tier.key === 'solid' ? 'Spray the back and belly colors.' : 'Spray any solid base color, silver or pearl, then apply the left and right decals and let them dry overnight.', 'Set the eyes on the printed rings, then two coats of epoxy on the turner.', 'Fit split rings, hooks and any tail dressing. Float test before it ships.');
+    else steps.push('Float test, then bag it with a note that the buyer needs to seal over their own paint.');
+    $('#mSteps').innerHTML = steps.map(x => `<li>${esc(x)}</li>`).join('');
+  }
+  $('#decDl').onclick = () => { if (!decal) return; decal.toBlob(bl => saveFile(`${fileName()}-${cfg.len}in-decals.png`, bl, $('#decMsg')), 'image/png'); };
+  $('#mLoad').onclick = () => {
+    const m = $('#mMsg');
+    try {
+      let code = $('#mCode').value.trim(); const at = code.lastIndexOf('Design code:'); if (at >= 0) code = code.slice(at + 12).trim();
+      const c = JSON.parse(decodeURIComponent(escape(atob(code.replace(/\s+/g, '')))));
+      if (!c || !P.T[c.tpl] || !c.paint || !c.eye || !c.hw) throw 0;
+      const d = P.defaultCfg(c.tpl, P.BAITS[c.paint.bait] ? c.paint.bait : 'bunker');
+      pushUndo();
+      cfg = Object.assign(d, c, { paint: Object.assign(d.paint, c.paint), eye: Object.assign(d.eye, c.eye), hw: Object.assign(d.hw, c.hw) });
+      renderAll(); changed('tpl'); renderMaker(); m.textContent = 'Loaded.';
+    } catch (e) { m.textContent = 'That code could not be read. Paste the whole line after "Design code:".'; }
+  };
   $('#stlWhole').onclick = () => saveStl(false);
   $('#stlHalves').onclick = () => saveStl(true);
   function summaryText(f) {
@@ -539,7 +603,8 @@
 
   // ---------- gallery + thumbnails ----------
   function renderGallery() {
-    $('#gallery').innerHTML = P.ORDER.map(k => { const T = P.T[k]; return `<button class="prod" data-k="${k}"><img alt="${T.name}" data-k="${k}"><b>${T.name}</b><span>${esc(T.short)} · ${T.len[0]}–${T.len[2]} in</span><i>From $${T.price}</i></button>`; }).join('');
+    $('#gallery').innerHTML = P.ORDER.map(k => { const T = P.T[k]; return `<button class="prod" data-k="${k}"><img alt="${T.name}" data-k="${k}"><b>${T.name}</b><span>${esc(T.short)} · ${T.len[0]}–${T.len[2]} in</span><i>From $${T.price}</i></button>`; }).join('')
+      + `<a class="prod alt" href="#advisor"><div><b>Not sure which one?</b><span>Tell us the water, the light and the bait. We will pick the shape, size and color.</span><i>Find a plug for tonight</i></div></a>`;
     $('#gallery').onclick = e => { const b = e.target.closest('button'); if (!b) return; setTemplate(b.dataset.k); location.hash = 'build'; };
     $('#footShapes').innerHTML = P.ORDER.map(k => `<a href="#build" data-k="${k}">${P.T[k].name}</a>`).join('');
     $('#footShapes').onclick = e => { const b = e.target.closest('a'); if (b) setTemplate(b.dataset.k); };
