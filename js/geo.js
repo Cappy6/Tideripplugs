@@ -78,13 +78,13 @@
         if (Math.abs(z) < RC + .035 && y < RC + .035 && y >= 0) y = RC + .035;
       }
     } else if (T.feat === 'scoop') {
-      const b = cfg.angle * Math.PI / 180, r0 = dm.r0 * dm.hS;
-      const yB = -.72 * r0, tb = Math.tan(b);
+      // sloped, dished face: top of the head is cut back, the chin runs forward as the lip
+      const b = cfg.angle * Math.PI / 180, r0 = dm.rAt(.07 * dm.L) * dm.hS, rz = dm.rAt(.07 * dm.L) * dm.wS;
+      const yB = -.9 * r0, tb = Math.tan(b);
       const xp = Math.max(0, (y - yB) * tb);
       if (x < xp + .001) {
-        const yc = yB + (r0 - yB) * .5, hy = (r0 - yB) * .55, hz = dm.r0 * .8;
-        const q = 1 - ((y - yc) / hy) ** 2 - (z / hz) ** 2;
-        x = xp + .13 * Math.max(0, q) / Math.cos(b);
+        const yc = .05 * r0, q = 1 - ((y - yc) / (.95 * r0)) ** 2 - (z / (.95 * rz)) ** 2;
+        x = xp + .11 * Math.max(0, q) ** 1.5 / Math.cos(b);
       }
     }
     return [x, y, z];

@@ -32,6 +32,7 @@
     R.active = which === 'pool' ? R.pool : R.studio;
     if (renderer.domElement.parentNode !== el) el.prepend(renderer.domElement);
     R.ro.disconnect(); R.ro.observe(el); R.el = el;
+    renderer.toneMappingExposure = which === 'pool' ? 1 : .8;
     R.studio.controls.enabled = which !== 'pool';
     if (which !== 'pool') R.pool.controls.enabled = false;
     R.resize();
@@ -51,22 +52,24 @@
 
   // ---------------- Studio ----------------
   function makeStudio() {
+    const S0 = {};
     const scene = new THREE.Scene();
     const bg = document.createElement('canvas'); bg.width = 4; bg.height = 256;
     const g = bg.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256);
-    gr.addColorStop(0, '#24474f'); gr.addColorStop(.55, '#132d33'); gr.addColorStop(1, '#0a1a1e');
+    gr.addColorStop(0, '#e9e8e3'); gr.addColorStop(.55, '#dedcd6'); gr.addColorStop(1, '#c9c7c0');
     g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
     const bt = new THREE.CanvasTexture(bg); bt.encoding = THREE.sRGBEncoding;
     scene.background = bt;
     scene.environment = pmrem.fromScene(new THREE.RoomEnvironment(), .04).texture;
     const camera = new THREE.PerspectiveCamera(26, 1.6, .1, 200);
     camera.position.set(5.5, 2.6, 18.5);
-    const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(3, 9, 6); key.castShadow = true;
+    const key = new THREE.DirectionalLight(0xffffff, 1.15); key.position.set(3, 9, 6); key.castShadow = true;
     key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 30 }); key.shadow.bias = -.0004; key.shadow.radius = 6;
     scene.add(key);
-    const rim = new THREE.DirectionalLight(0x9fd8e0, .9); rim.position.set(-6, 3, -6); scene.add(rim);
-    scene.add(new THREE.AmbientLight(0xffffff, .12));
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ opacity: .32 }));
+    const rim = new THREE.DirectionalLight(0xffffff, .5); rim.position.set(-6, 3, -6); scene.add(rim);
+    scene.add(new THREE.AmbientLight(0xffffff, .05));
+    S0.env = .8;
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ opacity: .22 }));
     floor.rotation.x = -Math.PI / 2; floor.position.y = -2.9; floor.receiveShadow = true; scene.add(floor);
     const controls = new THREE.OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true; controls.dampingFactor = .08; controls.minDistance = 4; controls.maxDistance = 48;
@@ -76,6 +79,7 @@
     S.setModel = function (cfg) {
       if (S.model) { holder.remove(S.model); P.model.dispose(S.model); }
       S.model = P.model.build(cfg); holder.add(S.model);
+      S.model.userData.body.material.envMapIntensity = .6;
       const dm = S.model.userData.dm;
       floor.position.y = -dm.R * dm.hS - P.HOOKS[cfg.hw.hook] - .5;
     };
@@ -97,12 +101,14 @@
     };
     S.snapshot = function (w, h) {
       const keep = { size: renderer.getSize(new THREE.Vector2()), pos: camera.position.clone(), asp: camera.aspect, rot: holder.rotation.y, pr: renderer.getPixelRatio() };
+      const ex = renderer.toneMappingExposure; renderer.toneMappingExposure = .8;
       renderer.setPixelRatio(1);
       renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
       const L = S.model ? S.model.userData.dm.L : 6.5;
-      camera.position.set(L * .36, L * .2, L * 2.35); camera.lookAt(-L * .06, -.55, 0); holder.rotation.y = 0;
+      const zf = Math.max(1, 1.5 / (w / h)); camera.position.set(L * .34 * zf, L * .2 * zf, L * 2.0 * zf); camera.lookAt(-L * .07, -.5, 0); holder.rotation.y = 0;
       renderer.render(scene, camera);
-      const url = renderer.domElement.toDataURL('image/png');
+      const url = renderer.domElement.toDataURL('image/jpeg', .9);
+      renderer.toneMappingExposure = ex;
       renderer.setPixelRatio(keep.pr);
       renderer.setSize(keep.size.x, keep.size.y, false); camera.aspect = keep.asp; camera.updateProjectionMatrix();
       camera.position.copy(keep.pos); controls.update(); holder.rotation.y = keep.rot;
@@ -144,7 +150,7 @@
   function makePool() {
     const scene = new THREE.Scene();
     const FOG = new THREE.Color(0x134f5d);
-    scene.fog = new THREE.FogExp2(FOG, .085);
+    scene.fog = new THREE.FogExp2(FOG, .088);
     scene.background = FOG.clone();
     const camera = new THREE.PerspectiveCamera(42, 1.6, .02, 120);
     const U = { t: { value: 0 }, flow: { value: new THREE.Vector2() }, sun: { value: 1 } };
@@ -156,20 +162,20 @@
     const et = new THREE.CanvasTexture(ec); et.mapping = THREE.EquirectangularReflectionMapping; et.encoding = THREE.sRGBEncoding;
     scene.environment = pmrem.fromEquirectangular(et).texture;
 
-    scene.add(new THREE.HemisphereLight(0x9fdde6, 0x082630, .38));
+    scene.add(new THREE.HemisphereLight(0xb5e6ee, 0x0d3440, .62));
     const sun = new THREE.DirectionalLight(0xfff3dc, .85);
     sun.position.set(1.5, 10, 2.5); sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -2.5, right: 2.5, top: 2.5, bottom: -2.5, near: .5, far: 25 });
     sun.shadow.bias = -.0005; sun.shadow.radius = 5;
     scene.add(sun); scene.add(sun.target);
-    const bounce = new THREE.DirectionalLight(0x9fd3da, .5); bounce.position.set(-1, -6, 2); scene.add(bounce);
+    const bounce = new THREE.DirectionalLight(0x9fd3da, .85); bounce.position.set(-1, -6, 2); scene.add(bounce);
 
     // floor + walls (tiles scroll with the plug's motion over the ground)
     const tt = new THREE.CanvasTexture(P.paint.tiles()); tt.encoding = THREE.sRGBEncoding; tt.wrapS = tt.wrapT = THREE.RepeatWrapping; tt.anisotropy = 8;
     tt.repeat.set(40, 20);
     const floorMat = new THREE.MeshStandardMaterial({ map: tt, roughness: .7, metalness: 0, envMapIntensity: .35, color: 0xb8d4dc });
-    causticify(floorMat, U, 4.5, 1.0, false);
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 40), floorMat);
+    causticify(floorMat, U, 6.5, 1.0, false);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 44), floorMat);
     floor.rotation.x = -Math.PI / 2; floor.position.set(0, -7, -6); floor.receiveShadow = true; scene.add(floor);
     const laneMat = new THREE.MeshStandardMaterial({ color: 0x0f2d57, roughness: .7, envMapIntensity: .3 });
     causticify(laneMat, U, 3.5, 1.0, false);
@@ -179,12 +185,12 @@
     const wallMat = new THREE.MeshStandardMaterial({ map: tw, roughness: .7, envMapIntensity: .35, color: 0xa9c6cf });
     causticify(wallMat, U, 1.6, 1.0, false);
     const wall = new THREE.Mesh(new THREE.PlaneGeometry(80, 8), wallMat);
-    wall.position.set(0, -3, -11); scene.add(wall);
+    wall.position.set(0, -3, -16); scene.add(wall);
 
     // water surface seen from below
     const ripples = [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, -99, 0));
     const surfMat = new THREE.ShaderMaterial({
-      uniforms: { t: U.t, flow: U.flow, fogC: { value: FOG }, fogD: { value: .085 }, rip: { value: ripples }, deep: { value: new THREE.Color(0x0b3946) } },
+      uniforms: { t: U.t, flow: U.flow, fogC: { value: FOG }, fogD: { value: .088 }, rip: { value: ripples }, deep: { value: new THREE.Color(0x0b3946) } },
       vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
       fragmentShader: `
         uniform float t; uniform vec2 flow; uniform vec3 fogC; uniform float fogD; uniform vec4 rip[4]; uniform vec3 deep;
@@ -246,17 +252,17 @@
         void main(){ float edge = sin(3.14159*vUv.x); edge = pow(edge, 3.0);
           float fade = pow(vUv.y, 1.6);
           float fl = 0.55 + 0.45*sin(t*0.9 + vSeed*7.0) * sin(t*0.37 + vSeed*3.0);
-          float a = edge*fade*fl*0.075;
+          float a = edge*fade*fl*0.06;
           gl_FragColor = vec4(vec3(0.75,0.95,1.0)*a, 1.0); }`,
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false
     });
     const rays = [];
-    for (let i = 0; i < 14; i++) {
-      const g = new THREE.PlaneGeometry(.5 + Math.random() * 1.1, 9);
+    for (let i = 0; i < 22; i++) {
+      const g = new THREE.PlaneGeometry(.35 + Math.random() * 1.2, 9);
       g.setAttribute('seed', new THREE.Float32BufferAttribute(new Array(4).fill(Math.random()), 1));
       g.translate(0, -4.5, 0);
       const m = new THREE.Mesh(g, rayMat);
-      m.position.set(-8 + Math.random() * 16, 0, -5 + Math.random() * 6);
+      m.position.set(-8 + Math.random() * 16, 0, -7 + Math.random() * 8);
       m.userData.tilt = .2 + Math.random() * .1;
       scene.add(m); rays.push(m);
     }
@@ -285,7 +291,8 @@
           float a; vec3 col;
           if (vK < 0.5){ float ring = smoothstep(0.55, 0.92, r)*(1.0 - smoothstep(0.92, 1.0, r)); float hl = smoothstep(0.28, 0.0, length(c - vec2(-0.17, 0.17)));
             a = (ring*0.85 + hl*0.9 + 0.06)*vA; col = vec3(0.86, 0.97, 1.0); }
-          else { a = (1.0 - r*r)*(1.0 - r*r)*vA*0.55; col = vec3(0.9, 0.97, 1.0); }
+          else if (vK < 1.5) { a = (1.0 - r*r)*(1.0 - r*r)*vA*0.55; col = vec3(0.9, 0.97, 1.0); }
+          else { a = (1.0 - r*r)*vA*0.42; col = vec3(0.86, 0.97, 1.0); }
           gl_FragColor = vec4(col, a); }`,
       transparent: true, depthWrite: false
     });
@@ -297,9 +304,9 @@
         const i = bi = (bi + 1) % NB;
         bp[i * 3] = x + (Math.random() - .5) * (o.sx || .05); bp[i * 3 + 1] = Math.min(-.01, y + (Math.random() - .5) * (o.sy || .05)); bp[i * 3 + 2] = z + (Math.random() - .5) * (o.sz || .05);
         const big = o.foam ? .025 + Math.random() * .045 : .004 + Math.pow(Math.random(), 3) * (o.big || .025);
-        bs[i] = big; ba[i] = 1; bk[i] = o.foam ? 1 : 0;
+        bs[i] = o.kind === 2 ? .003 + Math.random() * Math.random() * .008 : big; ba[i] = 1; bk[i] = o.kind || (o.foam ? 1 : 0);
         bv[i * 3] = (o.vx || 0) + (Math.random() - .5) * (o.jx || .3); bv[i * 3 + 1] = (o.vy || 0) + (Math.random() - .3) * (o.jy || .4); bv[i * 3 + 2] = (Math.random() - .5) * (o.jz || .3);
-        blife[i] = o.foam ? 1.5 + Math.random() * 1.5 : 4;
+        blife[i] = o.kind === 2 ? 1.7 : o.foam ? 1.5 + Math.random() * 1.5 : 4;
       }
     }
 
@@ -327,7 +334,8 @@
       const m = P.model.build(cfg);
       const body = m.userData.body;
       body.material.onBeforeCompile = null;
-      causticify(body.material, U, .45, 1.6, true);
+      causticify(body.material, U, .7, 1.6, true);
+      body.material.envMapIntensity = 1.7;
       m.scale.setScalar(1 / 12);
       const dm = m.userData.dm;
       const below = [new THREE.Plane(new THREE.Vector3(0, -1, 0), 0)], above = [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)];
@@ -375,6 +383,14 @@
       const L = d.L / 12;
       const head = new THREE.Vector3(L * (1 - d.pivot), 0, 0).applyQuaternion(pivot.quaternion).add(pivot.position);
       const tail = new THREE.Vector3(-L * d.pivot, 0, 0).applyQuaternion(pivot.quaternion).add(pivot.position);
+      // wake: the tail sheds turbulence sideways as it swings, which draws the vortex street behind the plug
+      if (dt > 0) {
+        const tvz = (tail.z - (S.ptz === undefined ? tail.z : S.ptz)) / dt, tvy = (tail.y - (S.pty === undefined ? tail.y : S.pty)) / dt;
+        S.ptz = tail.z; S.pty = tail.y;
+        S.wakeAcc = (S.wakeAcc || 0) + dt * Math.min(140, sim.U * 60);
+        while (S.wakeAcc > 1 && tail.y < -.08) { S.wakeAcc -= 1; spawn(tail.x, tail.y, tail.z, 1, { kind: 2, sx: .03, sy: .05, sz: .04, jx: .01, jy: .12, jz: .14, vy: tvy * .3 }); bv[bi * 3 + 2] = Math.max(-1.2, Math.min(1.2, tvz * .55)); }
+        if (S.wakeAcc > 3) S.wakeAcc = 0;
+      }
       let ri = Math.floor(U.t.value * 10) % 4;
       for (const e of sim.events.splice(0)) {
         if (e.type === 'splash' || e.type === 'pop') {
@@ -395,7 +411,11 @@
       for (let i = 0; i < NB; i++) {
         if (ba[i] <= 0) continue;
         blife[i] -= dt;
-        if (bk[i] > .5) { // foam rides on the surface and drifts back
+        if (bk[i] > 1.5) { // wake turbulence: carried back with the water, spreading and fading
+          bp[i * 3] -= sim.U * dt * .92; bp[i * 3 + 2] += bv[i * 3 + 2] * dt; bp[i * 3 + 1] += bv[i * 3 + 1] * dt;
+          bv[i * 3 + 2] *= 1 - Math.min(1, dt * 1.6); bv[i * 3 + 1] *= 1 - Math.min(1, dt * 1.6);
+          bp[i * 3 + 1] += dt * .05; ba[i] = Math.max(0, Math.min(1, blife[i] / 1.2)); if (blife[i] <= 0) ba[i] = 0;
+        } else if (bk[i] > .5) { // foam rides on the surface and drifts back
           bp[i * 3] -= sim.U * dt * .9; bp[i * 3 + 1] = -.012; bp[i * 3 + 2] += bv[i * 3 + 2] * dt * .2;
           ba[i] = Math.max(0, Math.min(1, blife[i] / 1.2));
         } else {
@@ -456,9 +476,22 @@
         camPos.lerp(vTmp.set(focus.x + off[0] * zf, fy + off[1] * zf, focus.z * .6 + off[2] * zf), Math.min(1, dtR * 2.5));
         camPos.y = Math.min(camPos.y, -.06);
         camera.position.copy(camPos);
+        const tt2 = U.t.value; camera.position.x += Math.sin(tt2 * .43) * .018; camera.position.y += Math.sin(tt2 * .57 + 1) * .012; camera.position.z += Math.cos(tt2 * .37) * .015;
         camLook.lerp(vTmp.set(focus.x, S.cam === 'below' ? focus.y : fy, focus.z), Math.min(1, dtR * 3));
         camera.lookAt(camLook);
       }
+    };
+    S.snapshot = function (w, h, cfg) {
+      S.setModel(cfg); S.cam = 'quarter'; S.ctrl.style = 'steady'; S.resetCam();
+      for (let i = 0; i < 260; i++) S.update(1 / 60);
+      const keep = { size: renderer.getSize(new THREE.Vector2()), asp: camera.aspect, pr: renderer.getPixelRatio() };
+      const ex = renderer.toneMappingExposure; renderer.toneMappingExposure = 1;
+      renderer.setPixelRatio(1); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+      renderer.render(scene, camera);
+      const url = renderer.domElement.toDataURL('image/jpeg', .86);
+      renderer.toneMappingExposure = ex;
+      renderer.setPixelRatio(keep.pr); renderer.setSize(keep.size.x, keep.size.y, false); camera.aspect = keep.asp; camera.updateProjectionMatrix();
+      return url;
     };
     S.resetCam = function () {
       if (!S.sim) return;

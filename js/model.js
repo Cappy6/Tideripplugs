@@ -6,7 +6,7 @@
   function hookMat(fin) {
     if (!mats['h' + fin]) mats['h' + fin] = new THREE.MeshPhysicalMaterial(fin === 'black'
       ? { color: 0x2a2c31, metalness: 1, roughness: .32, clearcoat: .4 }
-      : { color: 0xc9cdd2, metalness: 1, roughness: .22 });
+      : { color: 0xaeb3b9, metalness: 1, roughness: .3 });
     return mats['h' + fin];
   }
   function wireMat() { return mats.w || (mats.w = new THREE.MeshPhysicalMaterial({ color: 0xd6d9dd, metalness: 1, roughness: .18 })); }

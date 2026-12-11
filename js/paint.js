@@ -94,6 +94,40 @@
         ell(g, u * W, Y(e), s * pxL, s * pxA, pc(.35 + r() * .55));
       }
     }
+    else if (pt === 'dot') {
+      ell(g, (gillU + .06) * W, Y(.34), .16 * pxL, .16 * pxA, pc(.95));
+    } else if (pt === 'vermic') {
+      g.strokeStyle = pc(.85); g.lineWidth = .045 * pxL;
+      for (let i = 0; i < 46; i++) {
+        let x = (gillU + r() * (.93 - gillU)) * W, e = .95 - r() * .62, dir = r() * 6.28;
+        g.beginPath(); g.moveTo(x, Y(e));
+        for (let k = 0; k < 7; k++) { dir += (r() - .5) * 2.4; x += Math.cos(dir) * .11 * pxL; e = Math.min(.98, Math.max(.28, e + Math.sin(dir) * .09)); g.lineTo(x, Y(e)); }
+        g.stroke();
+      }
+    } else if (pt === 'mesh') {
+      // paint sprayed through netting: diamond grid on the upper sides
+      const st = .13 * pxL, y0 = Y(.9), y1 = Y(-.2);
+      g.save(); g.beginPath(); g.rect(gillU * W, y0, (.96 - gillU) * W, y1 - y0); g.clip();
+      g.strokeStyle = pc(.55); g.lineWidth = Math.max(1.2, .02 * pxL);
+      for (let x = gillU * W - Hh; x < W + Hh; x += st) {
+        g.beginPath(); g.moveTo(x, y0); g.lineTo(x + (y1 - y0) * .9, y1); g.stroke();
+        g.beginPath(); g.moveTo(x, y0); g.lineTo(x - (y1 - y0) * .9, y1); g.stroke();
+      }
+      g.restore();
+    } else if (pt === 'scratch') {
+      g.strokeStyle = pc(.9);
+      for (let i = 0; i < 150; i++) {
+        const x = (gillU - .04 + r() * (1 - gillU)) * W, e = .95 - Math.pow(r(), 1.3) * 1.25, len = (.08 + r() * .14) * pxL, a = (r() - .5) * 1.5 + (r() < .5 ? 0 : 1.57);
+        g.lineWidth = (.012 + r() * .018) * pxL;
+        g.beginPath(); g.moveTo(x, Y(e)); g.lineTo(x + Math.cos(a) * len, Y(e) + Math.sin(a) * len * pxA / pxL); g.stroke();
+      }
+    } else if (pt === 'confetti') {
+      const cols = [pat, [28, 92, 190], [240, 196, 25], [40, 150, 80], [20, 20, 22]];
+      for (let i = 0; i < 260; i++) {
+        const c = cols[i % cols.length], s = .028 + r() * .035;
+        ell(g, r() * W, Y(1 - r() * 1.75), s * pxL, s * pxA, `rgba(${c.join(',')},.95)`);
+      }
+    }
     // lateral line on bait colors
     if (p.chrome > .2 && pt !== 'stripe') { g.fillStyle = 'rgba(30,40,40,.18)'; g.fillRect(gillU * W, Y(.24), (.95 - gillU) * W, Math.max(1, .015 * pxA)); }
 

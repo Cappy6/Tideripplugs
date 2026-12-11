@@ -19,12 +19,12 @@ window.P = window.P || {};
     bottle: {
       name: 'Bottle swimmer', short: 'Scoop-face swimmer',
       use: 'White water and rough surf. Wide, rolling swim just under the surface.',
-      planLen: 4.625, st: [[0, 1.125], [.12, .95], [.27, .625], [.43, .875], [.65, 1.0], [.86, .75], [1, .4375]],
+      planLen: 4.625, st: [[0, 1.0], [.07, 1.125], [.14, 1.04], [.27, .66], [.43, .9], [.63, 1.02], [.85, .76], [1, .4375]],
       dScale: .82, hS: 1, wS: 1, noseCap: .12, tailCap: .3,
       len: [5, 6, 7.25], wt: 2.375, feat: 'scoop',
-      angle: { label: 'Face angle', unit: '°', min: 25, def: 40, max: 60, hint: 'More face angle means a wider roll and a shallower run.' },
+      angle: { label: 'Face angle', unit: '°', min: 20, def: 32, max: 48, hint: 'More face angle means a wider roll and a shallower run.' },
       lip: null, hangers: [.43], tail: true, hook: '3/0', tie: 'face', price: 48, src: 'pub',
-      swim: { kind: 'sub', fK: .95, amp: 18, mu: 1.0, umin: .45, ub: 3.4, roll: 1.1, dive: 3, dmax: 2.2, lat: 1.4, wander: .18, pivot: .3 }
+      swim: { kind: 'sub', fK: .95, amp: 18, mu: 1.0, umin: .45, ub: 3.4, roll: 1.1, dive: 4.6, dmax: 2.2, lat: 1.4, wander: .18, pivot: .3 }
     },
     metallip: {
       name: 'Metal-lip swimmer', short: 'Wide, slow surface swimmer',
@@ -85,22 +85,42 @@ window.P = window.P || {};
 
   P.HOOKS = { '1': 1.05, '1/0': 1.2, '2/0': 1.35, '3/0': 1.5, '4/0': 1.68, '5/0': 1.85 };
 
-  // Bait-matching paint presets.
+  // Paint presets. grp 'bait' = match-the-hatch schemes, 'classic' = traditional surf colors.
+  const B = (name, grp, back, side, belly, pattern, pat, chrome, finish, o) => Object.assign({ name, grp, back, side, belly, pattern, pat, chrome, finish, blend: .45, gill: false, head: 'none' }, o || {});
   P.BAITS = {
-    bunker: { name: 'Bunker', back: '#24434c', side: '#cfc6a4', belly: '#f3f0e6', pattern: 'spots', pat: '#121414', chrome: .7, finish: 'gloss', blend: .5, gill: true, head: 'none' },
-    herring: { name: 'Herring', back: '#2b5a78', side: '#d7dde2', belly: '#fbfbfa', pattern: 'none', pat: '#20384a', chrome: .85, finish: 'gloss', blend: .45, gill: true, head: 'none' },
-    mackerel: { name: 'Mackerel', back: '#2a6a53', side: '#c3d6d2', belly: '#f5f6f2', pattern: 'tiger', pat: '#0d1a16', chrome: .55, finish: 'gloss', blend: .4, gill: false, head: 'none' },
-    sandeel: { name: 'Sand eel', back: '#6a6a3a', side: '#c9cfc9', belly: '#f4f4ee', pattern: 'stripe', pat: '#eef3f4', chrome: .6, finish: 'gloss', blend: .35, gill: false, head: 'none' },
-    squid: { name: 'Squid', back: '#c9858f', side: '#efd7d4', belly: '#fbf2ef', pattern: 'speckle', pat: '#6e2645', chrome: 0, finish: 'pearl', blend: .6, gill: false, head: 'none' },
-    mullet: { name: 'Mullet', back: '#3f4b57', side: '#b7bec3', belly: '#eff1f1', pattern: 'lines', pat: '#55616c', chrome: .6, finish: 'gloss', blend: .45, gill: true, head: 'none' },
-    silverside: { name: 'Silverside', back: '#8fb09c', side: '#e0e8e4', belly: '#f8f9f7', pattern: 'stripe', pat: '#cfdade', chrome: .75, finish: 'pearl', blend: .4, gill: false, head: 'none' },
-    black: { name: 'Black (night)', back: '#0e0e10', side: '#141416', belly: '#1c1c1f', pattern: 'none', pat: '#000000', chrome: 0, finish: 'gloss', blend: .5, gill: false, head: 'none' },
-    bone: { name: 'Bone', back: '#e6dcc4', side: '#eee6d3', belly: '#f6f0e2', pattern: 'none', pat: '#b8a888', chrome: 0, finish: 'gloss', blend: .5, gill: false, head: 'none' },
-    yellow: { name: 'Yellow', back: '#cf9f12', side: '#efcf32', belly: '#f8ea9c', pattern: 'none', pat: '#8a6a00', chrome: 0, finish: 'gloss', blend: .5, gill: false, head: 'red' },
-    redhead: { name: 'Red head', back: '#f2efe6', side: '#f5f2ea', belly: '#faf8f2', pattern: 'none', pat: '#b01818', chrome: 0, finish: 'gloss', blend: .5, gill: false, head: 'red' }
+    bunker: B('Bunker', 'bait', '#24434c', '#cfc6a4', '#f3f0e6', 'spots', '#121414', .7, 'gloss', { blend: .5, gill: true }),
+    herring: B('Herring', 'bait', '#2b5a78', '#d7dde2', '#fbfbfa', 'none', '#20384a', .85, 'gloss', { gill: true }),
+    mackerel: B('Mackerel', 'bait', '#2a6a53', '#c3d6d2', '#f5f6f2', 'tiger', '#0d1a16', .55, 'gloss', { blend: .4 }),
+    sandeel: B('Sand eel', 'bait', '#6a6a3a', '#c9cfc9', '#f4f4ee', 'stripe', '#eef3f4', .6, 'gloss', { blend: .35 }),
+    squid: B('Squid', 'bait', '#c9858f', '#efd7d4', '#fbf2ef', 'speckle', '#6e2645', 0, 'pearl', { blend: .6 }),
+    mullet: B('Mullet', 'bait', '#3f4b57', '#b7bec3', '#eff1f1', 'lines', '#55616c', .6, 'gloss', { gill: true }),
+    silverside: B('Silverside', 'bait', '#8fb09c', '#e0e8e4', '#f8f9f7', 'stripe', '#cfdade', .75, 'pearl', { blend: .4 }),
+    snapper: B('Snapper blue', 'bait', '#2f6f7e', '#cfd9d6', '#f6f4e4', 'none', '#1c3d46', .7, 'gloss', { gill: true }),
+    shad: B('Shad', 'bait', '#4a5a6a', '#d9dcd6', '#f7f6f0', 'dot', '#15181c', .8, 'gloss', { gill: true }),
+    white: B('White', 'classic', '#f4f3ee', '#f7f6f2', '#fbfaf7', 'none', '#b9b9b9', 0, 'pearl'),
+    bone: B('Bone', 'classic', '#e6dcc4', '#eee6d3', '#f6f0e2', 'none', '#b8a888', 0, 'gloss'),
+    yellow: B('Yellow', 'classic', '#e9b90f', '#f2cf2a', '#f6dd5a', 'none', '#8a6a00', 0, 'gloss'),
+    yellowwhite: B('Yellow over white', 'classic', '#ecc015', '#f6f3ea', '#fbfaf5', 'none', '#8a6a00', 0, 'gloss', { blend: .3 }),
+    bluewhite: B('Blue over white', 'classic', '#2458a6', '#f3f3ef', '#fbfaf7', 'none', '#16345f', 0, 'gloss', { blend: .3 }),
+    greenwhite: B('Green over white', 'classic', '#2f8a4a', '#f3f3ef', '#fbfaf7', 'none', '#1b4d2a', 0, 'gloss', { blend: .3 }),
+    olivewhite: B('Olive over white', 'classic', '#5d6332', '#f1f0e8', '#faf9f3', 'none', '#33371b', 0, 'gloss', { blend: .3 }),
+    pinkwhite: B('Pink over white', 'classic', '#e8709c', '#f6f1f0', '#fbf9f8', 'none', '#9c3a60', 0, 'pearl', { blend: .35 }),
+    chartreuse: B('Chartreuse', 'classic', '#b9d51c', '#cfe32f', '#e0ee6a', 'none', '#6f8500', 0, 'gloss'),
+    black: B('Black', 'classic', '#0e0e10', '#141416', '#1c1c1f', 'none', '#000000', 0, 'gloss'),
+    blurple: B('Blurple', 'classic', '#0d0d12', '#4a2a86', '#5b36a0', 'none', '#000000', 0, 'gloss', { blend: .55 }),
+    blackchart: B('Black, chartreuse, white', 'classic', '#101012', '#c6dc25', '#f8f7f1', 'none', '#000000', 0, 'gloss', { blend: .3 }),
+    schoolbus: B('Yellow, black back', 'classic', '#131313', '#f0c81e', '#f4d84a', 'none', '#000000', 0, 'gloss', { blend: .15 }),
+    parrot: B('Parrot', 'classic', '#2d9a48', '#f0d21e', '#f08a2a', 'none', '#145c2a', 0, 'gloss', { blend: .4 }),
+    rainbow: B('Rainbow', 'classic', '#2f7a4c', '#dfe3e0', '#f8f8f4', 'stripe', '#e2638c', .7, 'gloss', { blend: .4 }),
+    ghost: B('Ghost', 'classic', '#cfd6cc', '#eef0ea', '#f8f8f4', 'mesh', '#b7c2b6', .25, 'pearl', { blend: .7 }),
+    amber: B('Amber', 'classic', '#6e3a12', '#c98a2a', '#e9c46a', 'none', '#3a1c06', 0, 'gloss', { blend: .6 }),
+    scratch: B('Yellow scratch', 'classic', '#e9b90f', '#f2cf2a', '#f8f4e4', 'scratch', '#141414', 0, 'gloss', { blend: .3 }),
+    confetti: B('Confetti', 'classic', '#f4f3ee', '#f7f6f2', '#fbfaf7', 'confetti', '#d0282e', 0, 'gloss'),
+    redhead: B('Red head', 'classic', '#f2efe6', '#f5f2ea', '#faf8f2', 'none', '#b01818', 0, 'gloss', { head: 'red' }),
+    bleeding: B('Red gill white', 'classic', '#f4f3ee', '#f7f6f2', '#fbfaf7', 'none', '#b01818', 0, 'pearl', { gill: true })
   };
   P.BAIT_ORDER = Object.keys(P.BAITS);
-  P.PATTERNS = { none: 'None', spots: 'Shoulder spots', tiger: 'Tiger bars', bars: 'Straight bars', stripe: 'Lateral stripe', lines: 'Pinstripes', speckle: 'Speckle' };
+  P.PATTERNS = { none: 'None', dot: 'Shoulder dot', spots: 'Bunker spots', tiger: 'Mackerel bars', vermic: 'Wavy back', bars: 'Straight bars', stripe: 'Lateral stripe', lines: 'Pinstripes', mesh: 'Net scale', scratch: 'Scratch', speckle: 'Speckle', confetti: 'Confetti' };
   P.FINISHES = { gloss: 'Gloss epoxy', satin: 'Satin', matte: 'Matte', flake: 'Metal flake', pearl: 'Pearl' };
   P.HEADS = { none: 'Body color', red: 'Red', black: 'Black', dark: 'Back color' };
 

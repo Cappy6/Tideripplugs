@@ -109,27 +109,39 @@
     if (T.lip) el.append(slider({ id: 'lip', label: T.lip.type === 'metal' ? 'Lip size' : 'Bill size', min: .8, max: 1.25, step: .01, value: cfg.lipS, fmt: v => Math.round(v * 100) + '%', hint: 'Bigger lip: wider, stronger action and more pull.', on: v => { cfg.lipS = v; changed(); } }));
     if (T.swim.kind === 'sub') el.append(slider({ id: 'bal', label: 'Ballast position', min: -1, max: 1, step: .05, value: cfg.ballast, fmt: v => v < -.15 ? 'Forward' : v > .15 ? 'Rear' : 'Centre', hint: 'Forward digs in and steadies; rear widens the swing and helps casting.', on: v => { cfg.ballast = v; changed(); } }));
   }
+  let statT = 0;
   function refreshStats() {
     const d = P.phys.derive(cfg);
-    const st = d.buoy === 'Sinks' ? `Sinks ${d.vTerm.toFixed(1)} ft/s` : d.buoy === 'Floats' ? `Floats (+${(d.net * 28.35).toFixed(0)} g)` : 'Suspends';
-    $('#bStats').innerHTML = [['Length', fmtIn(cfg.len)], ['Body', fmtIn(d.dm.D) + ' dia'], ['Weight', fmtOz(cfg.wt)], ['In salt water', st]].map(([a, b]) => `<div class="stat">${a}<b>${esc(b)}</b></div>`).join('');
+    const st = d.buoy === 'Sinks' ? `Sinks ${d.vTerm.toFixed(1)} ft/s` : d.buoy === 'Floats' ? 'Floats' : 'Suspends';
+    const base = [['Length', fmtIn(cfg.len)], ['Weight', fmtOz(cfg.wt)], ['In salt water', st]];
+    const draw = extra => $('#bStats').innerHTML = base.concat(extra).map(([a, b]) => `<div class="stat">${a}<b>${esc(b)}</b></div>`).join('');
+    if ($('#bStats').children.length < 4) draw([]);
+    clearTimeout(statT);
+    statT = setTimeout(() => {
+      if (d.kind !== 'sub') return draw([['Action', d.kind === 'walk' ? 'Walks on top' : 'Pops on top']]);
+      const m = P.phys.measure(cfg, 1.5);
+      draw([['Runs at', m.depth < .15 ? 'Surface' : m.depth.toFixed(1) + ' ft'], ['Tail swing', m.tail.toFixed(1) + ' in']]);
+    }, 60);
   }
 
   // ---------- paint pane ----------
   function renderPaint() {
     const el = $('#pane-paint'), p = cfg.paint;
-    el.innerHTML = `<div><b style="font-size:14px;color:var(--mut)">Match the bait</b><div class="swatches" id="baitSw" style="margin-top:6px"></div></div>
+    el.innerHTML = `<div><span class="lab">Match the bait</span><div class="swatches" id="baitSw"></div></div>
+      <div><span class="lab">Surf classics</span><div class="swatches" id="classicSw"></div></div>
       <div class="colors"><label>Back<input type="color" id="cBack"></label><label>Sides<input type="color" id="cSide"></label><label>Belly<input type="color" id="cBelly"></label><label>Pattern<input type="color" id="cPat"></label></div>
-      <div><b style="font-size:14px;color:var(--mut)">Pattern</b><div class="seg" id="patSeg" style="margin-top:6px"></div></div>
-      <div><b style="font-size:14px;color:var(--mut)">Finish</b><div class="seg" id="finSeg" style="margin-top:6px"></div></div>
+      <div><span class="lab">Pattern</span><div class="seg" id="patSeg"></div></div>
+      <div><span class="lab">Finish</span><div class="seg" id="finSeg"></div></div>
       <div id="pSl" style="display:grid;gap:12px"></div>
       <div class="row"><label class="tog"><input type="checkbox" id="tScales"> Scale relief</label><label class="tog"><input type="checkbox" id="tGill"> Red gill slash</label></div>
-      <div><b style="font-size:14px;color:var(--mut)">Head</b><div class="seg" id="headSeg" style="margin-top:6px"></div></div>`;
-    const sw = $('#baitSw');
-    sw.innerHTML = P.BAIT_ORDER.map(k => { const b = P.BAITS[k]; return `<button class="sw ${p.bait === k ? 'on' : ''}" data-k="${k}"><i style="background:linear-gradient(${b.back} 0 35%,${b.side} 35% 70%,${b.belly} 70%)"></i>${b.name}</button>`; }).join('');
-    sw.onclick = e => { const b = e.target.closest('button'); if (!b) return; pushUndo(); P.applyBait(cfg, b.dataset.k); renderPaint(); changed(); };
+      <div><span class="lab">Head</span><div class="seg" id="headSeg"></div></div>`;
+    for (const [id, grp] of [['#baitSw', 'bait'], ['#classicSw', 'classic']]) {
+      const sw = $(id);
+      sw.innerHTML = P.BAIT_ORDER.filter(k => P.BAITS[k].grp === grp).map(k => { const b = P.BAITS[k]; return `<button class="sw ${p.bait === k ? 'on' : ''}" data-k="${k}"><i style="background:linear-gradient(${b.back} 0 34%,${b.side} 34% 68%,${b.belly} 68%)"></i>${b.name}</button>`; }).join('');
+      sw.onclick = e => { const b = e.target.closest('button'); if (!b) return; pushUndo(); P.applyBait(cfg, b.dataset.k); renderPaint(); changed(); };
+    }
     const cs = [['#cBack', 'back'], ['#cSide', 'side'], ['#cBelly', 'belly'], ['#cPat', 'pat']];
-    for (const [s, k] of cs) { const i = $(s); i.value = p[k]; i.oninput = () => { p[k] = i.value; p.bait = 'custom'; $$('#baitSw .sw').forEach(x => x.classList.remove('on')); changed(); }; i.onfocus = () => pushUndo(); }
+    for (const [s, k] of cs) { const i = $(s); i.value = p[k]; i.oninput = () => { p[k] = i.value; p.bait = 'custom'; $$('.swatches .sw').forEach(x => x.classList.remove('on')); changed(); }; i.onfocus = () => pushUndo(); }
     seg($('#patSeg'), Object.entries(P.PATTERNS), p.pattern, k => { pushUndo(); p.pattern = k; changed(); });
     seg($('#finSeg'), Object.entries(P.FINISHES), p.finish, k => { pushUndo(); p.finish = k; changed(); });
     seg($('#headSeg'), Object.entries(P.HEADS), p.head, k => { pushUndo(); p.head = k; changed(); });
@@ -145,7 +157,7 @@
   // ---------- eyes pane ----------
   function renderEyes() {
     const el = $('#pane-eyes'), e = cfg.eye;
-    el.innerHTML = `<div><b style="font-size:14px;color:var(--mut)">Eye style</b><div class="seg" id="eyeSeg" style="margin-top:6px"></div></div>
+    el.innerHTML = `<div><span class="lab">Eye style</span><div class="seg" id="eyeSeg"></div></div>
       <div class="colors" style="grid-template-columns:repeat(5,minmax(0,1fr))" id="irisSw"></div><div id="eSl" style="display:grid;gap:12px"></div>`;
     seg($('#eyeSeg'), [['3d', '3D domed'], ['painted', 'Painted'], ['none', 'None']], e.style, k => { pushUndo(); e.style = k; changed(); });
     const irises = ['#e9c21a', '#d8d8d0', '#c8281e', '#ef7d16', '#2c8a3c'];
@@ -161,10 +173,10 @@
   // ---------- hardware pane ----------
   function renderHW() {
     const el = $('#pane-hw'), h = cfg.hw;
-    el.innerHTML = `<div><b style="font-size:14px;color:var(--mut)">Treble size (4X strong)</b><div class="seg" id="hookSeg" style="margin-top:6px"></div></div>
-      <div><b style="font-size:14px;color:var(--mut)">Hook finish</b><div class="seg" id="hfSeg" style="margin-top:6px"></div></div>
+    el.innerHTML = `<div><span class="lab">Treble size (4X strong)</span><div class="seg" id="hookSeg"></div></div>
+      <div><span class="lab">Hook finish</span><div class="seg" id="hfSeg"></div></div>
       <label class="tog"><input type="checkbox" id="tTail"> Tail treble</label>
-      <div><b style="font-size:14px;color:var(--mut)">Tail dressing</b><div class="seg" id="drSeg" style="margin-top:6px"></div></div>
+      <div><span class="lab">Tail dressing</span><div class="seg" id="drSeg"></div></div>
       <label>Dressing color<input type="color" id="cDress" style="margin-top:6px"></label>
       <p class="small" style="margin:0">Every plug is through-wired nose to tail in .051 stainless with #3 swivel hook hangers and heavy split rings.</p>`;
     seg($('#hookSeg'), Object.keys(P.HOOKS).map(k => [k, k]), h.hook, k => { pushUndo(); h.hook = k; changed(); });
@@ -193,27 +205,27 @@
     const pl = 46, pr = 50, pt = 14, pb = 34, w = W - pl - pr, h = H - pt - pb;
     const maxD = 4, maxS = Math.max(2, Math.ceil(Math.max(...pred.map(p => p.tail)) + .5));
     const X = u => pl + (u / 4) * w, Yd = v => pt + (v / maxD) * h, Ys = v => pt + h - (v / maxS) * h;
-    g.font = '12px Barlow, sans-serif'; g.fillStyle = '#a3b8b9'; g.strokeStyle = 'rgba(255,255,255,.08)';
+    g.font = '12px Inter, sans-serif'; g.fillStyle = '#626a72'; g.strokeStyle = 'rgba(0,0,0,.09)';
     for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(pl, Yd(i)); g.lineTo(pl + w, Yd(i)); g.stroke(); g.textAlign = 'right'; g.fillText(i + ' ft', pl - 6, Yd(i) + 4); }
     g.textAlign = 'center';
     for (let u = 0; u <= 4; u++) g.fillText(u + ' ft/s', X(u), H - 12);
     // blowout zone
     const bo = pred.find(p => p.bo > .5);
-    if (bo && kind === 'sub') { g.fillStyle = 'rgba(239,90,53,.14)'; g.fillRect(X(bo.u), pt, pl + w - X(bo.u), h); g.fillStyle = '#ef8a6a'; g.textAlign = 'left'; g.fillText('Blows out', X(bo.u) + 6, pt + 14); }
+    if (bo && kind === 'sub') { g.fillStyle = 'rgba(179,38,30,.08)'; g.fillRect(X(bo.u), pt, pl + w - X(bo.u), h); g.fillStyle = '#b3261e'; g.textAlign = 'left'; g.fillText('Blows out', X(bo.u) + 6, pt + 14); }
     // surface label
-    g.fillStyle = '#7fc8d4'; g.textAlign = 'left'; g.fillText('Surface', pl + 6, pt + 12);
+    g.fillStyle = '#0b6fa4'; g.textAlign = 'left'; g.fillText('Surface', pl + 6, pt + 12);
     const line = (f, c, wdt, dash) => { g.strokeStyle = c; g.lineWidth = wdt; g.setLineDash(dash || []); g.beginPath(); pred.forEach((p, i) => { const x = X(p.u), y = f(p); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); g.setLineDash([]); };
     if (kind === 'sub') {
-      line(p => Yd(Math.min(maxD, Math.max(0, p.depth))), '#7fc8d4', 3);
-      line(p => Ys(p.tail), '#f4c247', 3);
-      g.textAlign = 'right'; g.fillStyle = '#f4c247';
+      line(p => Yd(Math.min(maxD, Math.max(0, p.depth))), '#0b6fa4', 3);
+      line(p => Ys(p.tail), '#c77700', 3);
+      g.textAlign = 'right'; g.fillStyle = '#c77700';
       for (let i = 0; i <= maxS; i++) g.fillText(i + ' in', W - 6, Ys(i) + 4);
       const last = pred[pred.length - 1];
-      const dm = pred.reduce((m, p) => p.depth > m.depth ? p : m, pred[0]); g.textAlign = 'center'; g.fillStyle = '#7fc8d4'; g.fillText('Running depth', X(dm.u), Math.min(pt + h - 4, Yd(Math.min(maxD, dm.depth)) + 18));
-      g.fillStyle = '#f4c247'; const mid = pred[6]; g.textAlign = 'left'; g.fillText('Tail swing', X(mid.u) + 4, Ys(mid.tail) - 8);
+      const dm = pred.reduce((m, p) => p.depth > m.depth ? p : m, pred[0]); g.textAlign = 'center'; g.fillStyle = '#0b6fa4'; g.fillText('Running depth', X(dm.u), Math.min(pt + h - 4, Yd(Math.min(maxD, dm.depth)) + 18));
+      g.fillStyle = '#c77700'; const mid = pred[6]; g.textAlign = 'left'; g.fillText('Tail swing', X(mid.u) + 4, Ys(mid.tail) - 8);
       $('#predTitle').textContent = 'Predicted depth and swing by retrieve speed';
     } else {
-      g.fillStyle = '#cfdad8'; g.textAlign = 'center'; g.font = '15px Barlow, sans-serif';
+      g.fillStyle = '#3d444b'; g.textAlign = 'center'; g.font = '15px Inter, sans-serif';
       g.fillText(kind === 'walk' ? 'Topwater: action comes from the rod, not the reel.' : 'Topwater: pops on each rod snap, chugs on a steady pull.', pl + w / 2, pt + h / 2 - 8);
       g.fillText('Open the swim tank to see it work.', pl + w / 2, pt + h / 2 + 16);
       $('#predTitle').textContent = 'Predicted action';
@@ -257,7 +269,7 @@
     $('#swimSliders').append(sw.reel, sw.cur, sw.cad);
     seg($('#speedSeg'), [['1', 'Real time'], ['.5', '½ speed'], ['.25', '¼ speed']], '1', v => P.R.pool.speed = +v);
     seg($('#camBtns'), [['quarter', 'Three-quarter'], ['side', 'Side'], ['head', 'Head-on'], ['below', 'Below'], ['chase', 'Chase'], ['free', 'Free orbit']], 'quarter', v => { P.R.pool.cam = v; P.R.pool.resetCam(); });
-    $('#camBtns').classList.add('seg'); $('#camBtns').style.background = 'rgba(9,22,26,.7)';
+    $('#camBtns').classList.add('seg');
     $('#pauseBtn').onclick = () => { P.R.pool.paused = !P.R.pool.paused; $('#pauseBtn').textContent = P.R.pool.paused ? 'Play' : 'Pause'; };
     $('#forceTog').onchange = e => P.R.pool.forces = e.target.checked;
   }
@@ -294,11 +306,11 @@
     const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
     const h = s.hist; if (h.length < 2) return;
     const t1 = s.t, X = t => (1 - (t1 - t) / 8) * W;
-    g.strokeStyle = 'rgba(255,255,255,.08)'; g.beginPath(); g.moveTo(0, H * .3); g.lineTo(W, H * .3); g.moveTo(0, H * .62); g.lineTo(W, H * .62); g.stroke();
+    g.strokeStyle = 'rgba(0,0,0,.09)'; g.beginPath(); g.moveTo(0, H * .3); g.lineTo(W, H * .3); g.moveTo(0, H * .62); g.lineTo(W, H * .62); g.stroke();
     g.lineWidth = 2;
-    g.strokeStyle = '#f4c247'; g.beginPath(); h.forEach((p, i) => { const y = H * .3 - p[1] * 57.3 / 60 * H * .26; i ? g.lineTo(X(p[0]), y) : g.moveTo(X(p[0]), y); }); g.stroke();
-    g.strokeStyle = '#7fc8d4'; g.beginPath(); h.forEach((p, i) => { const y = H * .62 + Math.min(4, Math.max(0, -p[2])) / 4 * H * .36; i ? g.lineTo(X(p[0]), y) : g.moveTo(X(p[0]), y); }); g.stroke();
-    g.fillStyle = '#a3b8b9'; g.font = '12px Barlow'; g.fillText('Yaw ±60°', 6, 14); g.fillText('Depth 0–4 ft', 6, H * .62 - 6);
+    g.strokeStyle = '#c77700'; g.beginPath(); h.forEach((p, i) => { const y = H * .3 - p[1] * 57.3 / 60 * H * .26; i ? g.lineTo(X(p[0]), y) : g.moveTo(X(p[0]), y); }); g.stroke();
+    g.strokeStyle = '#0b6fa4'; g.beginPath(); h.forEach((p, i) => { const y = H * .62 + Math.min(4, Math.max(0, -p[2])) / 4 * H * .36; i ? g.lineTo(X(p[0]), y) : g.moveTo(X(p[0]), y); }); g.stroke();
+    g.fillStyle = '#626a72'; g.font = '12px Inter, sans-serif'; g.fillText('Yaw ±60°', 6, 14); g.fillText('Depth 0–4 ft', 6, H * .62 - 6);
   }
 
   // ---------- advisor ----------
@@ -391,7 +403,7 @@
     clearTimeout(advImgT);
     advImgT = setTimeout(() => {
       const S = P.R.studio;
-      advRecs.forEach((r, i) => { S.setModel(r.cfg); const im = document.querySelector(`#advOut img[data-i="${i}"]`); if (im) im.src = S.snapshot(560, 360); });
+      advRecs.forEach((r, i) => { S.setModel(r.cfg); const im = document.querySelector(`#advOut img[data-i="${i}"]`); if (im) im.src = S.snapshot(600, 420); });
       S.setModel(cfg);
     }, 120);
   }
@@ -399,8 +411,8 @@
     advRecs = recommend(adv);
     const max = Math.max(...advRecs.map(r => r.s), 1);
     $('#advOut').innerHTML = advRecs.map((r, i) => `<div class="rec ${i ? '' : 'top'}"><img alt="" src="${thumbs[r.k] || ''}" data-i="${i}"><div class="b">
-      <span class="small">${i ? 'Also good' : 'Best match'}</span><h3 style="margin:0">${P.T[r.k].name}, ${fmtIn(r.cfg.len)}, ${fmtOz(r.cfg.wt)}</h3>
-      <div class="bar"><i style="width:${Math.round(r.s / max * 100)}%"></i></div>
+      <span class="tag">${i ? 'Also good' : 'Best match'}</span><h3 style="margin:0">${P.T[r.k].name}, ${fmtIn(r.cfg.len)}, ${fmtOz(r.cfg.wt)}</h3>
+      <div class="mbar"><i style="width:${Math.round(r.s / max * 100)}%"></i></div>
       <ul>${(r.why.length ? r.why : ['a solid all-round choice here']).slice(0, 3).map(w => `<li>${esc(w[0].toUpperCase() + w.slice(1))}</li>`).join('')}${r.notes.length ? `<li>Pre-set: ${esc(r.notes.join(', '))}</li>` : ''}<li>Paint: ${esc(P.BAITS[r.cfg.paint.bait].name)}. Retrieve: ${esc(r.retrieve)}</li></ul>
       <div class="row" style="margin-top:6px"><button class="btn pri" data-i="${i}" data-a="build">Build this</button><button class="btn" data-i="${i}" data-a="swim">Watch it swim</button></div></div></div>`).join('');
     advThumbs();
@@ -527,21 +539,23 @@
 
   // ---------- gallery + thumbnails ----------
   function renderGallery() {
-    $('#gallery').innerHTML = P.ORDER.map(k => { const T = P.T[k]; return `<div class="card"><img alt="${T.name}" data-k="${k}"><div class="b"><h3 style="margin:0">${T.name}</h3><span class="spec">${T.len[0]}–${T.len[2]} in · ${T.short}</span><span>${esc(T.use)}</span><button class="btn" data-k="${k}">Build a ${T.name.toLowerCase()}</button></div></div>`; }).join('');
+    $('#gallery').innerHTML = P.ORDER.map(k => { const T = P.T[k]; return `<button class="prod" data-k="${k}"><img alt="${T.name}" data-k="${k}"><b>${T.name}</b><span>${esc(T.short)} · ${T.len[0]}–${T.len[2]} in</span><i>From $${T.price}</i></button>`; }).join('');
     $('#gallery').onclick = e => { const b = e.target.closest('button'); if (!b) return; setTemplate(b.dataset.k); location.hash = 'build'; };
+    $('#footShapes').innerHTML = P.ORDER.map(k => `<a href="#build" data-k="${k}">${P.T[k].name}</a>`).join('');
+    $('#footShapes').onclick = e => { const b = e.target.closest('a'); if (b) setTemplate(b.dataset.k); };
   }
   function makeThumbs() {
     if (!gl) return;
     const keep = JSON.stringify(cfg);
     const S = P.R.studio;
-    const baits = { darter: 'bunker', bottle: 'herring', metallip: 'black', minnow: 'silverside', pencil: 'mackerel', cupped: 'bone', needle: 'sandeel' };
+    const baits = { darter: 'yellowwhite', bottle: 'bunker', metallip: 'blurple', minnow: 'silverside', pencil: 'mackerel', cupped: 'parrot', needle: 'sandeel' };
     let i = 0;
     const next = () => {
-      if (i >= P.ORDER.length) { S.setModel(JSON.parse(keep)); return; }
+      if (i >= P.ORDER.length) { try { $('#swimBanner').src = P.R.pool.snapshot(1400, 620, P.defaultCfg('darter', 'bunker')); } catch (e) { } P.R.pool.setModel(cfg); defaultStyle(); P.R.pool.resetCam(); S.setModel(JSON.parse(keep)); return; }
       const k = P.ORDER[i++];
       const c = P.defaultCfg(k, baits[k]);
       S.setModel(c);
-      thumbs[k] = S.snapshot(640, 400);
+      thumbs[k] = S.snapshot(720, 540);
       $$(`img[data-k="${k}"]`).forEach(im => im.src = thumbs[k]);
       setTimeout(next, 30);
     };
