@@ -120,7 +120,7 @@
   // Plain-words description of the current build, and how it differs from the standard one.
   const baseM = {};
   function metrics(c) {
-    const d = P.phys.derive(c), ca = P.phys.cast(c), o = { d, cast: ca.yd, lo: ca.lo, hi: ca.hi };
+    const d = P.phys.derive(c), ca = P.phys.cast(c), cb = P.phys.cast(c, P.phys.BOAT), o = { d, cast: ca.yd, lo: ca.lo, hi: ca.hi, blo: cb.lo, bhi: cb.hi };
     if (d.kind === 'sub') { let dep = 0, tail = 0, hz = 0; for (let i = 0; i < 2; i++) { const m = P.phys.measure(c, 1.5); dep += m.depth / 2; tail += m.tail / 2; hz += m.hz / 2; } o.depth = dep; o.tail = tail; o.hz = hz; }
     return o;
   }
@@ -132,7 +132,7 @@
       const w = m.tail < .25 ? 'barely wags, which is how a needle should swim' : `${m.tail < .6 ? 'has a tight' : m.tail < 1.1 ? 'has a medium' : 'has a wide'} wobble, about ${m.tail.toFixed(1)} in each side, ${m.hz < 1.3 ? 'slow and lazy' : m.hz < 2.6 ? 'at a steady beat' : 'fast and nervous'}`;
       out.push(`On a slow retrieve it ${m.depth < .2 ? 'wakes on the surface' : 'runs about ' + m.depth.toFixed(1) + ' ft down'} and ${w}.`);
     } else out.push(d.kind === 'walk' ? 'It stays on top and walks side to side when you work the rod.' : 'It stays on top and throws water when you pop it.');
-    out.push(`Expect a cast of about ${m.lo} to ${m.hi} yards with no wind.`);
+    out.push(`Expect a cast of about ${m.lo} to ${m.hi} yards on a 10 ft surf rod, or ${m.blo} to ${m.bhi} on a 7 ft boat rod, with no wind.`);
     return out;
   }
   function deltas(c, m) {
@@ -168,7 +168,7 @@
     const d = P.phys.derive(cfg);
     const st = d.buoy === 'Sinks' ? `Sinks ${d.vTerm.toFixed(1)} ft/s` : d.buoy === 'Floats' ? 'Floats' : 'Suspends';
     const ca = P.phys.cast(cfg);
-    const base = [['Length', fmtIn(cfg.len)], ['Weight', fmtOz(cfg.wt)], ['In salt water', st], ['Casts about', ca.lo + '–' + ca.hi + ' yd']];
+    const base = [['Length', fmtIn(cfg.len)], ['Weight', fmtOz(cfg.wt)], ['In salt water', st], ['Surf rod cast', ca.lo + '–' + ca.hi + ' yd']];
     const draw = extra => { const h = base.concat(extra).map(([a, b]) => `<div class="stat">${a}<b>${esc(b)}</b></div>`).join(''); $('#bStats').innerHTML = h; $('#homeStats').innerHTML = h; };
     if ($('#bStats').children.length < 5) draw([]);
     clearTimeout(statT);
@@ -190,7 +190,7 @@
       return;
     }
     el.innerHTML = kindRow + `<div><span class="lab">Match the bait</span><div class="swatches" id="baitSw"></div></div>
-      <div><span class="lab">Surf classics</span><div class="swatches" id="classicSw"></div></div>
+      <div><span class="lab">Classic colors</span><div class="swatches" id="classicSw"></div></div>
       <div class="colors"><label>Back<input type="color" id="cBack"></label><label>Sides<input type="color" id="cSide"></label><label>Belly<input type="color" id="cBelly"></label><label>Pattern<input type="color" id="cPat"></label></div>
       <div><span class="lab">Pattern</span><div class="seg" id="patSeg"></div></div>
       <div><span class="lab">Finish</span><div class="seg" id="finSeg"></div></div>
@@ -381,11 +381,13 @@
   }
 
   // ---------- advisor ----------
-  const adv = store.get('adv', { spot: 'inlet', current: 'moderate', surf: 'small', light: 'night', bait: 'any', depth: 'mid', clarity: 'clear' });
+  const adv = store.get('adv', { spot: 'inlet', current: 'moderate', surf: 'small', light: 'night', bait: 'any', depth: 'mid', clarity: 'clear', from: 'shore' });
+  if (!adv.from) adv.from = 'shore';
   const Q = [
-    ['spot', 'Where', [['beach', 'Open beach'], ['rocks', 'Rocks or boulders'], ['inlet', 'Inlet, jetty or rip'], ['bay', 'Calm bay or flats'], ['deep', 'Deep channel or bridge']]],
+    ['from', 'Fishing from', [['shore', 'Shore or surf'], ['boat', 'Boat'], ['kayak', 'Kayak']]],
+    ['spot', 'Where', [['beach', 'Open beach'], ['rocks', 'Rocks or structure'], ['inlet', 'Inlet, jetty or rip'], ['bay', 'Calm bay or flats'], ['deep', 'Deep channel or bridge'], ['open', 'Open water, fish on bait']]],
     ['current', 'Current', [['slack', 'Slack'], ['moderate', 'Moderate'], ['hard', 'Hard']]],
-    ['surf', 'Surf', [['flat', 'Flat'], ['small', '1–3 ft'], ['big', '3–6 ft'], ['huge', '6 ft+']]],
+    ['surf', 'Sea', [['flat', 'Flat'], ['small', 'Light chop, 1–3 ft'], ['big', 'Rough, 3–6 ft'], ['huge', 'Big, 6 ft+']]],
     ['light', 'Light', [['night', 'Night'], ['low', 'Dawn or dusk'], ['day', 'Daytime']]],
     ['depth', 'Fish are', [['top', 'Busting on top'], ['mid', 'Mid-water'], ['deep', 'Deep']]],
     ['bait', 'Bait around', [['any', 'Not sure'], ['bunker', 'Bunker'], ['herring', 'Herring'], ['mackerel', 'Mackerel'], ['sandeel', 'Sand eels'], ['squid', 'Squid'], ['mullet', 'Mullet'], ['silverside', 'Silversides']]],
@@ -409,6 +411,7 @@
     needle3: { spot: { bay: 2, beach: 1.5 }, current: { slack: 1.5, hard: -1 }, surf: { flat: 2, small: 1.5, huge: -2 }, light: { night: 2.5, low: 1 }, depth: { top: 2.5, deep: -2 }, bait: { sandeel: 3, silverside: 1.5 }, clarity: { clear: .5 } },
     needle: { spot: { beach: 2, deep: 2.5, rocks: .5 }, current: { moderate: 1, hard: .5 }, surf: { small: .5, huge: -1 }, light: { night: 2, low: 1 }, depth: { deep: 3, mid: 1, top: -1 }, bait: { sandeel: 4, silverside: 1.5 }, clarity: { clear: .5 } }
   };
+  const FROM = { boat: { pencil: 1, cupped: 1, minnow: 1, metallip: .5 }, kayak: { minnow: 1.5, needle: 1, pencil: .5, bottle: -.5 } };
   const WHY = {
     spot: { inlet: 'built for moving water around inlets and rips', rocks: 'handles boulder fields and white water', bay: 'quiet enough for calm bays and flats', beach: 'casts well along open beaches', deep: 'gets down where deep fish hold' },
     current: { hard: 'holds in hard current', slack: 'still swims with no current to help', moderate: 'comes alive in moderate current' },
@@ -421,6 +424,9 @@
   function recommend(a) {
     const scores = P.ORDER.map(k => {
       const r = RULES[k] || RULES[P.base(k)]; let s = RULES[k] ? 2 : 1.7, why = [];
+      const bk = P.base(k), fr = (FROM[a.from] || {})[bk] || 0; s += fr;
+      if (fr >= 1) why.push(a.from === 'boat' ? 'easy to work from a boat' : 'light enough to throw all day from a kayak');
+      if (a.spot === 'open') { const o = { pencil: 3, cupped: 2.5, minnow: 1.5, needle: 1, metallip: -1 }[bk] || 0; s += o; if (o >= 2) why.push('shows up when fish are pushing bait on top'); }
       for (const q of ['spot', 'current', 'surf', 'light', 'depth', 'bait', 'clarity']) {
         const v = (r[q] || {})[a[q]] || 0; s += v;
         if (v >= 1.5 && WHY[q] && WHY[q][a[q]]) why.push(WHY[q][a[q]]);
@@ -434,7 +440,7 @@
       if (a.bait === 'bunker' || a.bait === 'mackerel') { c.len = Math.min(T.len[2], c.len + .75); notes.push('upsized for big bait'); }
       if (a.bait === 'silverside' || a.bait === 'sandeel') { c.len = Math.max(T.len[0], c.len - .5); c.girth = .92; notes.push('slimmed for small bait'); }
       c.wt = P.defWt(T, c.len, c.girth) * (T.wt / P.defWt(T, T.len[1], 1));
-      if (a.surf === 'big' || a.surf === 'huge') { c.wt *= 1.15; c.hw.hook = bump(c.hw.hook); notes.push('heavier for surf and wind'); }
+      if (a.surf === 'big' || a.surf === 'huge') { c.wt *= 1.15; c.hw.hook = bump(c.hw.hook); notes.push('heavier for rough water and wind'); }
       if (a.current === 'hard' && T.swim.kind === 'sub') {
         c.wt *= 1.1;
         if (P.base(sc.k) === 'darter') c.angle = Math.max(T.angle.min, c.angle - 7);
@@ -514,7 +520,7 @@
     return [['Shape', T.name], ['Length', fmtIn(cfg.len)], ['Body diameter', fmtIn(d.dm.D)], ['Finished weight', fmtOz(cfg.wt) + ' (' + Math.round(cfg.wt * 28.35) + ' g)'],
       [T.angle.label, T.angle.unit === 'in' ? cfg.angle.toFixed(2) + ' in' : (+cfg.angle).toFixed(T.angle.step < 1 ? 1 : 0) + T.angle.unit],
       ['In salt water', d.buoy === 'Sinks' ? 'Sinks about ' + d.vTerm.toFixed(1) + ' ft/s' : d.buoy],
-      ['Projected cast', (c => c.lo + ' to ' + c.hi + ' yd, no wind')(P.phys.cast(cfg))],
+      ['Projected cast', (c => c.lo + ' to ' + c.hi + ' yd surf rod, ')(P.phys.cast(cfg)) + (c => c.lo + ' to ' + c.hi + ' yd boat rod')(P.phys.cast(cfg, P.phys.BOAT))],
       ...(cfg.blank ? [['Finish', 'Unpainted blank, primed white, no eyes or hooks']] : [['Paint', (P.BAITS[cfg.paint.bait] ? P.BAITS[cfg.paint.bait].name : 'Custom') + ', ' + P.PATTERNS[cfg.paint.pattern].toLowerCase() + ', ' + P.FINISHES[cfg.paint.finish].toLowerCase()],
       ['Eyes', cfg.eye.style === 'none' ? 'None' : cfg.eye.size + ' mm ' + (cfg.eye.style === '3d' ? '3D' : 'painted')],
       ['Hooks', (T.hangers.length + (cfg.hw.tail ? 1 : 0)) + ' × ' + cfg.hw.hook + ' 4X trebles, ' + (cfg.hw.finish === 'black' ? 'black nickel' : 'tinned') + (cfg.hw.dress !== 'none' ? ', ' + cfg.hw.dress + ' tail' : '')]])];

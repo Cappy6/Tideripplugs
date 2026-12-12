@@ -20,6 +20,7 @@
      Flight drag coefficients are per shape (a tail-heavy pencil flies end-on, a metal lip tumbles). */
   const FLY = { darter: .62, bottle: .8, metallip: .95, minnow: .7, pencil: .42, cupped: .66, needle: .46 };
   F.CASTER = { Vt: 56, M: .075, angle: 40, h: 2.4, line: .00028, Cf: .011, T0: .22 };
+  F.BOAT = { Vt: 44, M: .05, angle: 36, h: 1.9 };
   F.cast = function (cfg, o) {
     const C = Object.assign({}, F.CASTER, o || {});
     const T = P.T[cfg.tpl], dm = P.geo.dims(cfg), bal = cfg.ballast || 0, lip = cfg.lipS || 1;
