@@ -9,32 +9,32 @@ window.P = window.P || {};
     darter: {
       name: 'Riptide Darter', short: 'Blunt slot-face darter',
       use: 'Inlets, rips and moving water. Floats, swims 2 to 3 ft down with a wide side-to-side dart.',
-      planLen: 6.625, st: [[0, 1.0], [.18, 1.08], [.5, 1.125], [.7, 1.0], [.85, .7], [1, .375]],
-      hS: 1.04, wS: .97, noseCap: .35, tailCap: .25,
+      planLen: 6.625, st: [[0, .66], [.07, .8], [.17, .93], [.3, 1.02], [.5, 1.05], [.7, 1.03], [.84, .9], [.93, .72], [1, .42]],
+      hS: .97, wS: 1.06, noseCap: .35, tailCap: .25,
       len: [5.5, 6.625, 7.75], wt: 2.375, feat: 'slot',
       angle: { label: 'Mouth cut angle', unit: '°', min: 30, def: 45, max: 58, hint: 'Steeper cut digs harder and darts wider, but blows out sooner.' },
       lip: null, hangers: [.42], tail: true, hook: '3/0', tie: 'slot', price: 45, src: 'pub',
-      swim: { kind: 'sub', cl: .39, St: .11, fK: .42, amp: 30, mu: 3.0, umin: .35, ub: 2.6, roll: .3, dive: 7, dmax: 3.2, lat: 3.4, wander: .75, pivot: .25 }
+      swim: { kind: 'sub', cl: 1.5, St: .11, fK: .42, amp: 30, mu: 3.0, umin: .35, ub: 2.6, roll: .3, dive: 7, dmax: 3.2, lat: 3.4, wander: .75, pivot: .25 }
     },
     bottle: {
       name: 'Breaker Bottle', short: 'Scoop-face swimmer',
       use: 'White water and rough surf. Wide, rolling swim just under the surface.',
-      planLen: 4.625, st: [[0, 1.0], [.07, 1.125], [.14, 1.04], [.27, .66], [.43, .9], [.63, 1.02], [.85, .76], [1, .4375]],
-      dScale: .82, hS: 1, wS: 1, noseCap: .12, tailCap: .3,
+      planLen: 4.625, st: [[0, 1.0], [.07, 1.1], [.15, 1.0], [.26, .78], [.4, .96], [.55, 1.08], [.68, 1.08], [.83, .92], [.92, .7], [1, .4375]],
+      dScale: .82, hS: 1, wS: .9, noseCap: .12, tailCap: .3,
       len: [5, 6, 7.25], wt: 2.375, feat: 'scoop',
       angle: { label: 'Face angle', unit: '°', min: 20, def: 32, max: 48, hint: 'More face angle means a wider roll and a shallower run.' },
       lip: null, hangers: [.43], tail: true, hook: '3/0', tie: 'face', price: 48, src: 'pub',
-      swim: { kind: 'sub', cl: .82, fK: .95, amp: 18, mu: 1.0, umin: .45, ub: 3.4, roll: 1.1, dive: 4.6, dmax: 2.2, lat: 1.4, wander: .18, pivot: .3 }
+      swim: { kind: 'sub', cl: 1.0, fK: .95, amp: 18, mu: 1.0, umin: .45, ub: 3.4, roll: 1.1, dive: 6.5, dmax: 2.2, lat: 1.4, wander: .18, pivot: .3 }
     },
     metallip: {
       name: 'Metal-lip swimmer', short: 'Wide, slow surface swimmer',
       use: 'Calm to moderate water at night. Slow, wide wobble that wakes on the surface.',
-      planLen: 6.5, st: [[0, .5], [.04, .8125], [.23, 1.25], [.46, 1.25], [.75, 1.0], [1, .625]],
+      planLen: 6.5, st: [[0, .8], [.05, 1.05], [.15, 1.25], [.35, 1.38], [.57, 1.36], [.79, 1.1], [1, .66]],
       hS: 1, wS: 1, noseCap: .3, tailCap: .35,
-      len: [4.5, 6, 7.25], wt: 2.25, feat: 'none',
+      len: [4.5, 6, 7.25], wt: 2.6, feat: 'none',
       angle: { label: 'Lip bend', unit: '°', min: 55, def: 80, max: 89, hint: 'Near 90° wakes on top; bend it down toward the body to run subsurface.' },
       lip: { type: 'metal', w: 1.25, l: 1.05 }, hangers: [.25, .67], tail: true, hook: '3/0', tie: 'lip', price: 50, src: 'pub',
-      swim: { kind: 'sub', cl: .42, rollK: 1.5, fK: .5, amp: 26, mu: 1.4, umin: .3, ub: 2.5, roll: .6, dive: 3, dmax: .6, lat: 2.0, wander: .25, pivot: .28 }
+      swim: { kind: 'sub', cl: .58, rollK: 1.5, fK: .5, amp: 26, mu: 1.4, umin: .3, ub: 2.5, roll: .6, dive: 3, dmax: .6, lat: 2.0, wander: .25, pivot: .28 }
     },
     minnow: {
       name: 'Lipped minnow', short: 'Tight-wobble bill plug',
@@ -49,7 +49,7 @@ window.P = window.P || {};
     pencil: {
       name: 'Pencil popper', short: 'Tail-weighted topwater',
       use: 'Topwater over calm to moderate water. Walks and throws spray on a sweeping rod.',
-      planLen: 8.125, st: [[0, .625], [.32, .8125], [.46, 1.0625], [.68, 1.4375], [.85, 1.15], [1, .4375]],
+      planLen: 8.125, st: [[0, .6], [.2, .85], [.4, 1.1], [.6, 1.35], [.72, 1.44], [.86, 1.3], [1, .7]],
       hS: 1, wS: 1, noseCap: .5, tailCap: .3,
       len: [6, 7, 8.25], wt: 2.5, feat: 'none',
       angle: { label: 'Tail weighting', unit: '%', min: 40, def: 65, max: 85, hint: 'Share of ballast in the tail. More stands it up and widens the walk.' },
@@ -59,9 +59,9 @@ window.P = window.P || {};
     cupped: {
       name: 'Cupped popper', short: 'Chugging topwater',
       use: 'Topwater in chop. Chugs, spits and calls fish up from below.',
-      planLen: 5.5, st: [[0, 1.3], [.12, 1.36], [.45, 1.3], [.78, .95], [1, .5]],
+      planLen: 6, st: [[0, .96], [.1, .88], [.25, .94], [.45, 1.08], [.6, 1.16], [.74, 1.1], [.87, .86], [1, .44]],
       hS: 1, wS: 1, noseCap: 0, tailCap: .3,
-      len: [4.5, 5.5, 6.75], wt: 2.0, feat: 'cup',
+      len: [5, 6, 7], wt: 2.0, feat: 'cup',
       angle: { label: 'Cup depth', unit: 'in', min: .1, def: .28, max: .45, step: .01, hint: 'Deeper cup throws more water and a louder pop.' },
       lip: null, hangers: [.45], tail: true, hook: '3/0', tie: 'cup', price: 40, src: 'est',
       swim: { kind: 'pop', roll: .2, pivot: .35 }
@@ -69,7 +69,7 @@ window.P = window.P || {};
     needle: {
       name: 'Nightshift Needle', short: 'Sinking sand-eel needle',
       use: 'Calm to moderate water with sand eels. Long cast, slow subtle swim.',
-      planLen: 7.5, st: [[0, .5], [.26, .6875], [.36, .8125], [.917, .8125], [1, .5625]],
+      planLen: 7.5, st: [[0, .36], [.12, .5], [.3, .66], [.45, .76], [.58, .8], [.72, .74], [.88, .54], [1, .32]],
       hS: 1, wS: 1, noseCap: .6, tailCap: .4,
       len: [5.25, 6.375, 7.5], wt: 1.5, feat: 'none',
       angle: { label: 'Nose taper', unit: '°', min: 1, def: 2.5, max: 4.5, step: .1, hint: 'A longer, sharper nose casts farther; a blunter nose swims a touch wider.' },
@@ -146,7 +146,7 @@ window.P = window.P || {};
       base: 'cupped',
       name: 'Spraymaker', short: 'Flared-face popper',
       use: 'A wide flared face on a thin neck. Catches a lot of water and throws spray; pop it hard in rough water, gently on calm days.',
-      planLen: 5.5, st: [[0, 1.32], [.06, 1.24], [.2, .82], [.32, .74], [.5, .96], [.68, 1.1], [.85, .9], [1, .5]],
+      planLen: 5.5, st: [[0, 1.06], [.07, 1.05], [.15, .9], [.25, .64], [.33, .68], [.45, .92], [.58, 1.05], [.68, 1.05], [.8, .88], [.92, .6], [1, .36]],
       hS: 1, wS: 1, noseCap: 0, tailCap: .3,
       len: [4.5, 5.5, 6.5], wt: 1.75, feat: 'cup',
       angle: { label: 'Cup depth', unit: 'in', min: .08, def: .18, max: .3, step: .01, hint: 'Deeper cup throws more water and a louder pop.' },
