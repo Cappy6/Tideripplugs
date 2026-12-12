@@ -101,12 +101,18 @@
       Iz0 += mBall * (ballPos - xcg) ** 2 + mLip * xcg * xcg;
       for (const hx of hookX) Iz0 += mHook * (hx - xcg) ** 2;
       // strips: x forward from CG, w = side-on width, ma = added mass per metre for sideways motion
-      const strips = seg.map(sg => ({ x: xcg - sg.x, w: 2 * sg.r * dm.hS, ma: RHO * Math.PI * (sg.r * dm.hS) ** 2, dx: sg.dx }));
+      // about 28 strips along the body is plenty for the crossflow sums
+      const strips = [], grp = Math.max(1, Math.round(seg.length / 28));
+      for (let i = 0; i < seg.length; i += grp) {
+        let dx = 0, xs = 0, ws = 0, ms = 0;
+        for (const sg of seg.slice(i, i + grp)) { dx += sg.dx; xs += sg.x * sg.dx; ws += 2 * sg.r * dm.hS * sg.dx; ms += RHO * Math.PI * (sg.r * dm.hS) ** 2 * sg.dx; }
+        strips.push({ x: xcg - xs / dx, w: ws / dx, ma: ms / dx, dx });
+      }
       // jointed body: the rear section swings on its hinge, so it resists the front section's yaw only about half as much
       if (P.jointed(cfg)) {
         const ja = P.jointAt(cfg), xj = xcg - ja * Lm;
         for (const st of strips) if (st.x < xj) { st.w *= .5; st.ma *= .5; }
-        d.joint = { xj, lr: (1 - ja) * Lm, at: ja };
+        d.joint = { xj, lr: (1 - ja) * Lm, at: ja, jw: T.jw || 1, jg: T.jg || 1 };
       }
       let mA = 0, IA = 0;
       for (const st of strips) { mA += st.ma * st.dx; IA += st.ma * st.dx * st.x * st.x; }
@@ -155,7 +161,7 @@
     set(cfg) { this.cfg = cfg; this.d = F.derive(cfg); }
     reset() {
       const d = this.d;
-      this.t = 0; this.x = .4; this.v = 0; this.yaw = 0; this.yawV = 0; this.yawA = 0; this.lat = 0; this.latV = 0; this.q = .1; this.qV = 0; this.jr = 0; this.phi = 0; this.phiV = 0;
+      this.t = 0; this.x = .4; this.v = 0; this.yaw = 0; this.yawV = 0; this.yawA = 0; this.lat = 0; this.latV = 0; this.q = .1; this.qV = 0; this.jr = 0; this.phi = 0; this.phiV = 0; this.sx = 0; this.pitchV = 0;
       this.z = d.net > 0 ? -d.R / 12 * .2 : -1.5; this.w = 0;
       this.roll = 0; this.rollV = 0; this.pitch = d.restPitch; this.spin = 0;
       this.noise = 0; this.pulse = 9; this.side = 1; this.walkT = 0; this.cyc = 0; this.ground = 0; this.water = 0;
@@ -186,6 +192,8 @@
         reel *= style === 'twitch' ? .75 : .35;
       }
       const ground = reel + pulse;
+      // each rod snap lunges the plug ahead of the steady pace, then it settles back
+      this.sx += (pulse * (k === 'pop' ? .9 : .7) - this.sx / .7) * h;
       const U = Math.max(0, ground + (c.current || 0));
       this.U = U; this.ground += ground * h; this.water += U * h;
       const Um = U * FT;
@@ -285,15 +293,18 @@
         } else {
           this.walkT *= Math.exp(-h / .5);
           yawT = this.side * .2 * this.walkT;
-          if (c.style !== 'pop' && U > .6 && Math.random() < h * 2.5) this.events.push({ type: 'chug', s: U * .5 });
+          if (c.style !== 'pop' && U > .6 && Math.random() < h * 2.5) { this.events.push({ type: 'chug', s: U * .5 }); this.pitchV += .9; this.w -= .07; this.rollV += (Math.random() - .5) * 2; this.walkT = .5; this.side = -this.side; }
         }
         const wy = d.glide ? 5 : 9, zt = d.glide ? .5 : .38;
         this.yawV += (wy * wy * (yawT - this.yaw) - 2 * zt * wy * this.yawV) * h; this.yaw += this.yawV * h;
         this.lat += (U * Math.sin(this.yaw) * (d.glide ? 2 : .5) - this.lat * (d.glide ? .6 : .9)) * h;
         const rollT = -this.yawV * .04 * d.roll;
         this.rollV += (100 * (rollT - this.roll) - 10 * this.rollV) * h; this.roll += this.rollV * h;
-        const pT = d.restPitch * (1 - sm(0, 1.6, U)) + (k === 'pop' ? .35 * Math.exp(-(this.cyc - this.lastPulse) / .25) * (c.style === 'pop' ? 1 : 0) : 0);
-        this.pitch += (pT - this.pitch) * Math.min(1, h * 6);
+        // pitch is sprung by buoyancy: a snap buries the face, then the plug rocks back to its tail-down rest
+        const pT = d.restPitch * (1 - sm(0, 1.6, reel + (c.current || 0)));
+        const wp = d.glide ? 4 : 6.5, zp = d.glide ? .6 : .22;
+        this.pitchV += (wp * wp * (pT - this.pitch) - 2 * zp * wp * this.pitchV) * h; this.pitch += this.pitchV * h;
+        this.pitch = cl(this.pitch, -1.4, .7);
         this.status = U < .05 ? 'Resting tail-down' : k === 'walk' ? (c.style === 'walk' ? 'Walking the dog' : 'Skating') : (c.style === 'pop' ? 'Popping' : 'Chugging');
         if (d.glide) this.status = U < .05 ? (d.net < 0 ? 'Sinking slowly' : 'Resting') : c.style === 'walk' ? 'Gliding side to side' : 'Swimming a wide S';
         else if (d.net < 0 && !atSurf) this.status = 'Sinking';
@@ -302,8 +313,8 @@
       if (d.joint) {
         const J = d.joint, vl = (k === 'sub' ? this.latV : 0) + J.xj * Math.cos(this.yaw) * this.yawV;
         // flow straightens it, the hinge drags it sideways, and its own inertia makes it whip (F.JW, F.JZ calibrated)
-        const Ue = Math.max(Um, .05), wn = F.JW * Ue / (J.lr * .5);
-        this.phiV += (wn * wn * (vl * Math.cos(this.phi) / Ue - Math.sin(this.phi) + F.JG * Math.sin(this.yaw)) - 2 * F.JZ * wn * this.phiV) * h;
+        const Ue = Math.max(Um, .12), wn = F.JW * J.jw * Ue / (J.lr * .5);
+        this.phiV += (wn * wn * (vl * Math.cos(this.phi) / Ue - Math.sin(this.phi) + F.JG * J.jg * Math.sin(this.yaw)) - 2 * F.JZ * wn * this.phiV) * h;
         this.phi += this.phiV * h;
         const jr = cl(this.phi - this.yaw, -.6, .6);
         if (jr !== this.phi - this.yaw) { this.phi = this.yaw + jr; this.phiV = this.yawV; }
@@ -312,8 +323,8 @@
     }
     onPulse() {
       const d = this.d;
-      if (d.kind === 'walk') { this.side *= -1; this.walkT = 1; this.events.push(d.glide ? { type: 'bubbles', n: 3 } : { type: 'splash', s: .7 + d.walk / 80 }); }
-      else if (d.kind === 'pop') { this.side = Math.random() < .5 ? -1 : 1; this.walkT = 1; this.events.push({ type: 'pop', s: .5 + d.cup * 3 }); }
+      if (d.kind === 'walk') { this.side *= -1; this.walkT = 1; this.pitchV += d.glide ? .5 : 1.3; if (!d.glide) { this.w -= .1; this.rollV += this.side * 3; } this.events.push(d.glide ? { type: 'bubbles', n: 3 } : { type: 'splash', s: .7 + d.walk / 80 }); }
+      else if (d.kind === 'pop') { this.side = Math.random() < .5 ? -1 : 1; this.walkT = 1; this.pitchV += 2.4 + d.cup * 4; this.w -= .2 + d.cup * .4; this.rollV += this.side * 2.5; this.events.push({ type: 'pop', s: .5 + d.cup * 3 }); }
       else { this.yawV += (Math.random() < .5 ? -1 : 1) * 2.5; this.events.push({ type: 'bubbles', n: 4 }); }
     }
   }
@@ -322,22 +333,31 @@
   function gauss() { if (spare !== null) { const s = spare; spare = null; return s; } let u, v, s; do { u = Math.random() * 2 - 1; v = Math.random() * 2 - 1; s = u * u + v * v; } while (s >= 1 || !s); const m = Math.sqrt(-2 * Math.log(s) / s); spare = v * m; return u * m; }
 
   // Measure the steady action at a given speed by running the model offline.
+  const memo = new Map();
   F.measure = function (cfg, reel, style) {
+    const key = JSON.stringify([cfg.tpl, cfg.len, cfg.girth, cfg.wt, cfg.angle, cfg.lipS, cfg.ballast, cfg.fine, cfg.hw, cfg.wsys, cfg.joint, cfg.blank, reel, style, F.KS, F.AC, F.JW, F.JG]);
+    if (memo.has(key)) return memo.get(key);
+    const out = measure0(cfg, reel, style);
+    if (memo.size > 400) memo.clear();
+    memo.set(key, out); return out;
+  };
+  function measure0(cfg, reel, style) {
     const s = new Sim(cfg);
     const kind = s.d.kind;
     style = style || (kind === 'walk' ? 'walk' : kind === 'pop' ? 'pop' : 'steady');
     const c = { reel, current: 0, style, cadence: .8 };
     const dt = 1 / 500;
-    if (s.d.net < 0) s.z = -1; else for (let i = 0; i < 4 * 500; i++) s.sub(dt, c);
+    const sink = s.d.net < 0, win = sink ? 6 : 4;
+    if (sink) s.z = -1; else for (let i = 0; i < 3 * 500; i++) s.sub(dt, c);
     let zs = 0, n = 0, yMax = 0, rMax = 0, cross = 0, prev = s.yaw, bo = 0, tMax = 0;
-    for (let i = 0; i < 6 * 500; i++) {
+    for (let i = 0; i < win * 500; i++) {
       s.sub(dt, c);
       zs += s.z; n++; yMax = Math.max(yMax, Math.abs(s.yaw)); rMax = Math.max(rMax, Math.abs(s.roll)); bo = Math.max(bo, s.bo);
       if ((prev < 0) !== (s.yaw < 0)) cross++; prev = s.yaw;
       if (s.d.joint) tMax = Math.max(tMax, Math.abs(s.d.joint.xj * Math.sin(s.yaw) - s.d.joint.lr * Math.sin(s.phi)) / IN);
     }
-    return { depth: -zs / n, yaw: yMax * 180 / Math.PI, roll: rMax * 180 / Math.PI, hz: cross / 2 / 6, bo, tail: s.d.joint ? tMax : Math.sin(yMax) * cfg.len * (1 - s.d.pivot) };
-  };
+    return { depth: -zs / n, yaw: yMax * 180 / Math.PI, roll: rMax * 180 / Math.PI, hz: cross / 2 / win, bo, tail: s.d.joint ? tMax : Math.sin(yMax) * cfg.len * (1 - s.d.pivot) };
+  }
   F.sweep = function (cfg) {
     const out = [];
     for (let u = .25; u <= 4.01; u += .25) out.push(Object.assign({ u }, F.measure(cfg, u)));

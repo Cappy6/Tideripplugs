@@ -20,11 +20,14 @@
   // ---------- 3D ----------
   let gl = true;
   try { P.R.init(); } catch (e) { gl = false; }
-  let rebuildQ = false, poolRebuild = false;
+  let rebuildQ = false, poolRebuild = false, paintT = 0;
   function changed(kind) {
     store.set('cfg', cfg);
     if (!gl) return;
-    if (!rebuildQ) { rebuildQ = true; requestAnimationFrame(() => { rebuildQ = false; P.R.studio.setModel(cfg); if (route === 'swim') P.R.pool.setModel(cfg, true); else poolRebuild = true; }); }
+    if (!rebuildQ) { rebuildQ = true; requestAnimationFrame(() => {
+      rebuildQ = false; P.model.lazy = true; P.R.studio.setModel(cfg); const stale = P.model.stale; if (route === 'swim') P.R.pool.setModel(cfg, true); else poolRebuild = true; P.model.lazy = false;
+      clearTimeout(paintT); if (stale) paintT = setTimeout(() => { P.R.studio.setModel(cfg); if (route === 'swim') P.R.pool.setModel(cfg, true); }, 260);
+    }); }
     refreshStats();
     schedulePredict();
     if (kind === 'tpl') { renderShape(); renderHW(); renderFine(); }
@@ -154,7 +157,7 @@
   const baseM = {};
   function metrics(c) {
     const d = P.phys.derive(c), ca = P.phys.cast(c), cb = P.phys.cast(c, P.phys.BOAT), o = { d, cast: ca.yd, lo: ca.lo, hi: ca.hi, blo: cb.lo, bhi: cb.hi };
-    if (d.kind === 'sub') { let dep = 0, tail = 0, hz = 0; for (let i = 0; i < 2; i++) { const m = P.phys.measure(c, 1.5); dep += m.depth / 2; tail += m.tail / 2; hz += m.hz / 2; } o.depth = dep; o.tail = tail; o.hz = hz; }
+    if (d.kind === 'sub') { let dep = 0, tail = 0, hz = 0; { const m = P.phys.measure(c, 1.5); dep = m.depth; tail = m.tail; hz = m.hz; } o.depth = dep; o.tail = tail; o.hz = hz; }
     return o;
   }
   function describe(c, m) {
@@ -316,7 +319,21 @@
 
   // ---------- predicted action chart ----------
   let predT = 0, pred = null;
-  function schedulePredict() { clearTimeout(predT); predT = setTimeout(() => { pred = P.phys.sweep(cfg); drawPred(); }, 260); }
+  let predGen = 0;
+  // the speed sweep runs in short slices between frames so sliders never stall
+  function schedulePredict() {
+    clearTimeout(predT); const my = ++predGen;
+    predT = setTimeout(() => {
+      const out = []; let u = .25;
+      const step = () => {
+        if (my !== predGen) return;
+        const t0 = performance.now();
+        while (u <= 4.01 && performance.now() - t0 < 10) { out.push(Object.assign({ u }, P.phys.measure(cfg, u))); u += .25; }
+        if (u <= 4.01) setTimeout(step, 0); else { pred = out; drawPred(); }
+      };
+      step();
+    }, 320);
+  }
   function drawPred() {
     if (!pred || route !== 'build') return;
     const cv = $('#predChart'), W = cv.clientWidth, H = cv.clientHeight; if (!W) return;

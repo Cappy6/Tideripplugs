@@ -43,7 +43,7 @@ window.P = window.P || {};
       hS: 1.22, wS: .78, noseCap: .45, tailCap: .3,
       len: [4.75, 6, 7.25], wt: 1.3, feat: 'none',
       angle: { label: 'Bill angle', unit: '°', min: 12, def: 25, max: 50, hint: 'Flatter bill dives deeper; steeper bill runs shallow and wider.' },
-      lip: { type: 'bill', w: .62, l: .78 }, hangers: [.33, .62], tail: true, hook: '1/0', tie: 'bill', price: 38, src: 'est', joint: 'opt',
+      lip: { type: 'bill', w: .62, l: .78 }, hangers: [.33, .62], tail: true, hook: '1/0', tie: 'bill', price: 38, src: 'est', joint: 'opt', jw: 1, jg: 1.6,
       swim: { kind: 'sub', cl: 2.7, fK: 2.0, amp: 10, mu: .6, umin: .45, ub: 4.6, roll: .9, dive: 4, dmax: 3.3, lat: .8, wander: .06, pivot: .32 }
     },
     pencil: {
@@ -172,7 +172,7 @@ window.P = window.P || {};
     hS: 1.4, wS: .66, noseCap: .45, tailCap: .3,
     len: [6, 7, 8.5], wt: 2.68, feat: 'none',
     angle: { label: 'Joint position', unit: '%', min: 42, def: 50, max: 60, hint: 'Where the body is hinged, as a share of the length from the nose. Further forward swings wider; further back kicks tighter.' },
-    lip: null, hangers: [.3, .68], tail: false, hook: '2/0', tie: 'nose', price: 68, src: 'est', joint: 'always',
+    lip: null, hangers: [.3, .68], tail: false, hook: '2/0', tie: 'nose', price: 68, src: 'est', joint: 'always', jw: .22, jg: 1.35,
     swim: { kind: 'walk', glide: true, walk: 40, roll: .5, pivot: .4 }
   };
   P.ORDER = ['darter', 'darter2', 'bottle', 'bottle2', 'metallip', 'minnow', 'pencil', 'cupped', 'needle', 'needle2', 'needle3', 'stubby', 'slant', 'walker', 'flared', 'glide'];

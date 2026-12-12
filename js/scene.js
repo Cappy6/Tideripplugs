@@ -4,7 +4,9 @@
   let renderer, pmrem;
   R.init = function () {
     renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    const small = Math.min(window.innerWidth, window.innerHeight) < 800;
+    R.small = small;
+    renderer.setPixelRatio(Math.min(small ? 1.5 : 2, window.devicePixelRatio || 1));
     renderer.outputEncoding = THREE.sRGBEncoding;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.0;
@@ -19,11 +21,16 @@
     R.active = null;
     let last = performance.now();
     const ro = new ResizeObserver(() => R.resize());
+    R.io = new IntersectionObserver(es => { R.offscreen = !es[es.length - 1].isIntersecting; });
     R.ro = ro;
     renderer.setAnimationLoop(() => {
       const now = performance.now(), dt = Math.min(.05, (now - last) / 1000); last = now;
       if (!R.active || document.hidden) return;
+      if (R.offscreen) return;
       R.active.update(dt);
+      const st = R.studio;
+      if (R.active === st && !st.idle && !st.anim && st.dirty <= 0 && Math.abs(st.holder.rotation.y) < 1e-3) return;
+      st.dirty--;
       renderer.render(R.active.scene, R.active.camera);
       if (R.active.after) R.active.after(dt);
     });
@@ -31,7 +38,7 @@
   R.attach = function (el, which) {
     R.active = which === 'pool' ? R.pool : R.studio;
     if (renderer.domElement.parentNode !== el) el.prepend(renderer.domElement);
-    R.ro.disconnect(); R.ro.observe(el); R.el = el;
+    R.ro.disconnect(); R.ro.observe(el); R.el = el; R.io.disconnect(); R.offscreen = false; R.io.observe(el); R.studio.dirty = 60;
     renderer.toneMappingExposure = which === 'pool' ? 1 : .8;
     R.studio.controls.enabled = which !== 'pool';
     if (which !== 'pool') R.pool.controls.enabled = false;
@@ -41,7 +48,7 @@
     if (!R.el || !R.active) return;
     const w = R.el.clientWidth, h = R.el.clientHeight;
     if (!w || !h) return;
-    renderer.setSize(w, h, false);
+    renderer.setSize(w, h, false); R.studio.dirty = 30;
     renderer.domElement.style.width = w + 'px'; renderer.domElement.style.height = h + 'px';
     for (const v of [R.studio, R.pool]) { v.camera.aspect = w / h; v.camera.updateProjectionMatrix(); v.onResize && v.onResize(w, h); }
     const st = R.studio, want = 19.5 * Math.max(1, 1.45 / (w / h));
@@ -64,7 +71,7 @@
     const camera = new THREE.PerspectiveCamera(26, 1.6, .1, 200);
     camera.position.set(5.5, 2.6, 18.5);
     const key = new THREE.DirectionalLight(0xffffff, 1.15); key.position.set(3, 9, 6); key.castShadow = true;
-    key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 30 }); key.shadow.bias = -.0004; key.shadow.radius = 6;
+    key.shadow.mapSize.set(Math.min(window.innerWidth, window.innerHeight) < 800 ? 1024 : 2048, Math.min(window.innerWidth, window.innerHeight) < 800 ? 1024 : 2048); Object.assign(key.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 30 }); key.shadow.bias = -.0004; key.shadow.radius = 6;
     scene.add(key);
     const rim = new THREE.DirectionalLight(0xffffff, .5); rim.position.set(-6, 3, -6); scene.add(rim);
     scene.add(new THREE.AmbientLight(0xffffff, .05));
@@ -75,8 +82,10 @@
     controls.enableDamping = true; controls.dampingFactor = .08; controls.minDistance = 4; controls.maxDistance = 48;
     controls.target.set(0, -.5, 0); controls.autoRotateSpeed = 1.2; controls.enablePan = false;
     const holder = new THREE.Group(); scene.add(holder);
-    const S = { scene, camera, controls, holder, model: null, floor };
+    const S = { scene, camera, controls, holder, model: null, floor, dirty: 60 };
+    controls.addEventListener('change', () => { S.dirty = Math.max(S.dirty, 4); });
     S.setModel = function (cfg) {
+      S.dirty = 30;
       if (S.model) { holder.remove(S.model); P.model.dispose(S.model); }
       S.model = P.model.build(cfg); holder.add(S.model);
       S.model.userData.body.material.envMapIntensity = .6;
@@ -111,7 +120,7 @@
       renderer.toneMappingExposure = ex;
       renderer.setPixelRatio(keep.pr);
       renderer.setSize(keep.size.x, keep.size.y, false); camera.aspect = keep.asp; camera.updateProjectionMatrix();
-      camera.position.copy(keep.pos); controls.update(); holder.rotation.y = keep.rot;
+      camera.position.copy(keep.pos); controls.update(); holder.rotation.y = keep.rot; S.dirty = 30;
       return url;
     };
     return S;
@@ -165,7 +174,7 @@
     scene.add(new THREE.HemisphereLight(0xb5e6ee, 0x0d3440, .62));
     const sun = new THREE.DirectionalLight(0xfff3dc, .85);
     sun.position.set(1.5, 10, 2.5); sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -2.5, right: 2.5, top: 2.5, bottom: -2.5, near: .5, far: 25 });
+    sun.shadow.mapSize.set(Math.min(window.innerWidth, window.innerHeight) < 800 ? 1024 : 2048, Math.min(window.innerWidth, window.innerHeight) < 800 ? 1024 : 2048); Object.assign(sun.shadow.camera, { left: -2.5, right: 2.5, top: 2.5, bottom: -2.5, near: .5, far: 25 });
     sun.shadow.bias = -.0005; sun.shadow.radius = 5;
     scene.add(sun); scene.add(sun.target);
     const bounce = new THREE.DirectionalLight(0x9fd3da, .85); bounce.position.set(-1, -6, 2); scene.add(bounce);
@@ -360,7 +369,7 @@
       U.flow.value.x = sim.water; // caustics + surface ride with the water
       const d = sim.d;
       // pose
-      pivot.position.set(0, sim.z, sim.lat);
+      pivot.position.set(sim.sx || 0, sim.z, sim.lat);
       pivot.rotation.set(sim.roll + sim.spin, -sim.yaw, -sim.pitch, 'YZX');
       if (S.model && S.model.userData.rear) S.model.userData.rear.rotation.y = -(sim.jr || 0);
       // ground scroll
@@ -396,6 +405,7 @@
       for (const e of sim.events.splice(0)) {
         if (e.type === 'splash' || e.type === 'pop') {
           spawn(head.x, -.05, head.z, e.type === 'pop' ? 70 : 45, { sx: .25, sy: .3, sz: .25, vx: -sim.U * .5, vy: -.6, jy: .9, big: .03 });
+          if (e.type === 'pop') spawn(head.x + .12, -.04, head.z, 50, { sx: .3, sy: .18, sz: .3, vx: 1.4, vy: -.35, jy: .5, big: .035 }); // the cup throws water ahead
           spawn(head.x, -.01, head.z, e.type === 'pop' ? 60 : 40, { foam: true, sx: .4, sz: .4, vx: -sim.U * .3, jy: 0 });
           ripples[ri % 4].set(head.x, head.z, U.t.value, e.s); ri++;
         } else if (e.type === 'chug') {

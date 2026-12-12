@@ -118,13 +118,16 @@
     const L = dm.L;
     // paint
     const pkey = JSON.stringify([cfg.paint, cfg.eye.pos, cfg.len, cfg.girth, cfg.tpl, cfg.relief || 0, cfg.angle, P.fineKey(cfg)]);
+    const paintOnly = JSON.stringify([cfg.paint, cfg.eye.pos, cfg.tpl, cfg.relief || 0]);
     let tex = paintCache.key === pkey ? paintCache.tex : null;
+    M.stale = false;
+    if (!tex && M.lazy && paintCache.tex && paintCache.paintOnly === paintOnly) { tex = paintCache.tex; M.stale = true; }
     if (!tex) {
       const c = P.paint.build(cfg, dm);
       const mk = (cv, srgb) => { const t = new THREE.CanvasTexture(cv); t.anisotropy = 8; if (srgb) t.encoding = THREE.sRGBEncoding; return t; };
       if (paintCache.tex) Object.values(paintCache.tex).forEach(t => t && t.dispose());
       tex = { map: mk(c.map, true), orm: mk(c.orm), bump: c.bump ? mk(c.bump) : null };
-      paintCache = { key: pkey, tex };
+      paintCache = { key: pkey, tex, paintOnly };
     }
     const f = cfg.paint.finish;
     const body = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({
