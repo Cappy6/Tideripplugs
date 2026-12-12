@@ -119,9 +119,53 @@ window.P = window.P || {};
       angle: { label: 'Nose taper', unit: '°', min: 1, def: 2.5, max: 4.5, step: .1, hint: 'A longer, sharper nose casts farther; a blunter nose swims a touch wider.' },
       lip: null, hangers: [.43], tail: true, hook: '3/0', tie: 'nose', price: 38, src: 'pub',
       swim: { kind: 'sub', cl: 0, fK: .75, amp: 6, mu: .8, umin: .25, ub: 6, roll: .25, dive: 0, lat: .6, wander: .35, pivot: .35 }
+    },
+    slant: {
+      base: 'bottle',
+      name: 'Ditch Slider', short: 'Slant-face canal swimmer',
+      use: 'An old canal design with a long angled face and no lip. Casts like a brick, digs deep in heavy current and rolls as it swims.',
+      planLen: 7.5, st: [[0, 1.0], [.167, 1.0], [.333, 1.6875], [.433, 1.75], [.667, 1.3125], [.8, .875], [1, .75]],
+      dish: .02, hS: 1, wS: 1, noseCap: .12, tailCap: .3,
+      len: [6, 7.5, 8], wt: 3.5, feat: 'scoop',
+      angle: { label: 'Face angle', unit: '°', min: 50, def: 60, max: 68, hint: 'A longer, flatter face digs deeper and rolls more; a steeper one runs shallower.' },
+      lip: null, hangers: [.42], tail: true, hook: '4/0', tie: 'face', price: 52, src: 'pub',
+      swim: { kind: 'sub', cl: 1.8, fK: .95, amp: 18, mu: 1.0, umin: .45, ub: 3.4, roll: 1.1, dive: 16, dmax: 4.5, lat: 1.4, wander: .18, pivot: .3 }
+    },
+    walker: {
+      base: 'pencil',
+      name: 'Sidewinder', short: 'Walk-the-dog surf walker',
+      use: 'A tail-weighted walker. Short, quick jerks make it zig-zag and splash across calm to moderate water.',
+      planLen: 6.75, st: [[0, .375], [.222, 1.0], [.333, 1.125], [.667, .9375], [1, .625]],
+      hS: 1, wS: 1, noseCap: .5, tailCap: .3,
+      len: [5, 6.75, 9], wt: 2.1, feat: 'none',
+      angle: { label: 'Tail weighting', unit: '%', min: 40, def: 65, max: 85, hint: 'Share of ballast in the tail. More stands it up and widens the walk.' },
+      lip: null, hangers: [.33], tail: true, hook: '2/0', tie: 'nose', price: 40, src: 'pub',
+      swim: { kind: 'walk', walk: 58, roll: .25, pivot: .35 }
+    },
+    flared: {
+      base: 'cupped',
+      name: 'Spraymaker', short: 'Flared-face popper',
+      use: 'A wide flared face on a thin neck. Catches a lot of water and throws spray; pop it hard in rough water, gently on calm days.',
+      planLen: 5.5, st: [[0, 1.32], [.06, 1.24], [.2, .82], [.32, .74], [.5, .96], [.68, 1.1], [.85, .9], [1, .5]],
+      hS: 1, wS: 1, noseCap: 0, tailCap: .3,
+      len: [4.5, 5.5, 6.5], wt: 1.75, feat: 'cup',
+      angle: { label: 'Cup depth', unit: 'in', min: .08, def: .18, max: .3, step: .01, hint: 'Deeper cup throws more water and a louder pop.' },
+      lip: null, hangers: [.45], tail: true, hook: '3/0', tie: 'cup', price: 40, src: 'est',
+      swim: { kind: 'pop', roll: .2, pivot: .35 }
+    },
+    stubby: {
+      base: 'needle',
+      name: 'Short Shot', short: 'Stubby needle',
+      use: 'A short needle for small sand eels and spearing. Long, low-drag cast; crawl it with twitches at night.',
+      planLen: 5.25, st: [[0, .5], [.333, .75], [.357, .8125], [.905, .8125], [1, .5625]],
+      hS: 1, wS: 1, noseCap: .6, tailCap: .4,
+      len: [4.5, 5.25, 6], wt: 1.25, feat: 'none',
+      angle: { label: 'Nose taper', unit: '°', min: 1, def: 2.5, max: 4.5, step: .1, hint: 'A longer, sharper nose casts farther; a blunter nose swims a touch wider.' },
+      lip: null, hangers: [.43], tail: true, hook: '2/0', tie: 'nose', price: 32, src: 'pub',
+      swim: { kind: 'sub', cl: 0, fK: .75, amp: 6, mu: .8, umin: .25, ub: 6, roll: .25, dive: 0, lat: .6, wander: .22, pivot: .35 }
     }
   };
-  P.ORDER = ['darter', 'darter2', 'bottle', 'bottle2', 'metallip', 'minnow', 'pencil', 'cupped', 'needle', 'needle2', 'needle3'];
+  P.ORDER = ['darter', 'darter2', 'bottle', 'bottle2', 'metallip', 'minnow', 'pencil', 'cupped', 'needle', 'needle2', 'needle3', 'stubby', 'slant', 'walker', 'flared'];
   P.base = k => P.T[k].base || k;
 
   // Body diameter scale at a given length.

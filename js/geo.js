@@ -84,7 +84,7 @@
       const xp = Math.max(0, (y - yB) * tb);
       if (x < xp + .001) {
         const yc = .05 * r0, q = 1 - ((y - yc) / (.95 * r0)) ** 2 - (z / (.95 * rz)) ** 2;
-        x = xp + .11 * Math.max(0, q) ** 1.5 / Math.cos(b);
+        x = xp + (T.dish == null ? .11 : T.dish) * Math.max(0, q) ** 1.5 / Math.cos(b);
       }
     }
     return [x, y, z];

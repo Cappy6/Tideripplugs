@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tiderip Plug Works</title>
-<meta name="claude:search" content="A custom striped bass plug builder storefront. Pick one of eleven surf plug shapes, adjust length, weight and lip or slot angle on a live 3D model, paint it in bait-matched or classic surf colors, then watch it swim in a simulated underwater pool. Includes a conditions advisor, order summary and 3D-printable STL export, like an online surfboard or bike configurator.">
+<meta name="claude:search" content="A custom striped bass plug builder storefront. Pick one of fifteen surf plug shapes, adjust length, weight and lip or slot angle on a live 3D model, paint it in bait-matched or classic surf colors, then watch it swim in a simulated underwater pool. Includes a conditions advisor, order summary and 3D-printable STL export, like an online surfboard or bike configurator.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%2314171a%27/%3E%3Cpath d=%27M5 16c5-6 15-6 22 0-7 6-17 6-22 0z%27 fill=%27%23fff%27/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -80,6 +80,10 @@ nav a.cta{background:var(--ink);color:#fff;border-radius:4px;margin-left:10px;bo
 .math div{background:#fff;padding:22px;color:#3d444b;font-size:15px}
 .math span{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin-bottom:8px}
 .math b{display:block;font-family:Archivo,sans-serif;font-size:21px;color:var(--ink);margin-bottom:6px}
+.bsum{border:1px solid var(--line);border-radius:6px;padding:14px 16px;font-size:15px;color:#2c3338;background:#fff}
+.bsum b{font-family:Archivo,sans-serif;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);font-weight:600}
+.bsum p{margin:6px 0 0}.bsum .dl{color:#0b6fa4;font-weight:500}
+.get{font-size:15px;color:#2c3338}.get ul{margin:10px 0 0;padding-left:18px;display:grid;gap:4px}
 .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px}
 .steps div{border-top:1px solid var(--ink);padding-top:14px;color:#3d444b}
 .steps b{font-family:Archivo,sans-serif;font-size:19px;display:block;color:var(--ink);margin-bottom:4px}
@@ -91,7 +95,7 @@ footer a:hover{color:var(--ink)}
 /* builder */
 .bgrid{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:28px;padding:24px 24px 8px;align-items:start}
 .bcol{position:sticky;top:calc(var(--hh) + 16px);display:flex;flex-direction:column;gap:12px}
-#stage-build{height:calc(100vh - var(--hh) - 130px);min-height:340px;max-height:680px}
+#stage-build{height:calc(100vh - var(--hh) - 270px);min-height:340px;max-height:680px}
 .ov{position:absolute;left:10px;right:10px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
 .ov>*{pointer-events:auto}
 .ov.top{top:10px}.ov.bot{bottom:10px}
@@ -211,6 +215,9 @@ pre{white-space:pre-wrap;background:var(--soft);border:1px solid var(--line);bor
  .facts .w>div:nth-child(n+3){border-top:1px solid var(--line)}
  .steps,.fgrid,.math{grid-template-columns:minmax(0,1fr)}
  .np{display:none}
+ #tplChips,#homeChips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px;-webkit-overflow-scrolling:touch}
+ #tplChips .chip,#homeChips .chip{flex:none}
+ .bsum{margin-top:12px}
  #bStats .stat:nth-child(-n+2),#homeStats .stat:nth-child(-n+2){display:none}
  .rec{grid-template-columns:minmax(0,1fr)}.rec img{height:190px}
  .sec{padding-top:40px;padding-bottom:40px}
@@ -235,8 +242,8 @@ pre{white-space:pre-wrap;background:var(--soft);border:1px solid var(--line);bor
 <section class="view" id="v-home">
   <div class="w hero">
     <div>
-      <h1>Custom striper plugs, built the way you fish.</h1>
-      <p>Start from a proven surf shape. Set the length, weight and action, paint it to match the bait, and watch it swim before we build it.</p>
+      <h1>Purpose-built striper plugs, without the lathe.</h1>
+      <p>Surfcasters turn their own wood plugs to get the exact swim their water calls for. Design yours here instead: start from a proven shape, tune the size, weight and action, see how it will cast and swim, and we build it.</p>
       <div class="row" style="margin:22px 0 26px">
         <a class="btn pri" href="#build">Build your plug</a>
         <a class="btn" href="#advisor">Find a plug for tonight</a>
@@ -253,7 +260,7 @@ pre{white-space:pre-wrap;background:var(--soft);border:1px solid var(--line);bor
     <div><b>Built to order</b>One plug or a full bag</div>
   </div></div>
   <div class="w sec">
-    <div class="sech"><h2 style="margin:0">Shop by shape</h2><p>Eleven surf shapes. Every one can be tuned and painted.</p></div>
+    <div class="sech"><h2 style="margin:0">Shop by shape</h2><p>Fifteen surf shapes. Every one can be tuned and painted.</p></div>
     <div class="gallery" id="gallery"></div>
   </div>
   <div class="w">
@@ -288,6 +295,7 @@ pre{white-space:pre-wrap;background:var(--soft);border:1px solid var(--line);bor
         <div class="ov top" id="viewBtns"></div>
         <div class="ov bot"><div class="stats" id="bStats"></div></div>
       </div>
+      <div class="bsum" id="bSum"></div>
       <div class="row bact">
         <a class="btn pri" href="#swim">Test it in the swim tank</a>
         <a class="btn" href="#order">Review and order</a>
@@ -400,6 +408,11 @@ pre{white-space:pre-wrap;background:var(--soft);border:1px solid var(--line);bor
   <div class="w ogrid">
     <div class="ocol">
       <img class="snap" id="snap" alt="Your plug">
+      <div class="panel">
+        <h3 style="margin:0">What you are getting</h3>
+        <div class="get" id="getT"></div>
+        <p class="small" style="margin:0">Swim and cast figures are projections from our model, for comparing builds. Real water, line and wind will move them.</p>
+      </div>
       <div class="panel">
         <h3 style="margin:0">Name your plug</h3>
         <input type="text" id="pName" placeholder="e.g. Inlet bunker darter" maxlength="40">

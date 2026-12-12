@@ -117,8 +117,54 @@
     if (T.lip) el.append(slider({ id: 'lip', label: T.lip.type === 'metal' ? 'Lip size' : 'Bill size', min: .8, max: 1.25, step: .01, value: cfg.lipS, fmt: v => Math.round(v * 100) + '%', hint: 'Bigger lip: wider, stronger action and more pull.', on: v => { cfg.lipS = v; changed(); } }));
     if (T.swim.kind === 'sub') el.append(slider({ id: 'bal', label: 'Ballast position', min: -1, max: 1, step: .05, value: cfg.ballast, fmt: v => v < -.15 ? 'Forward' : v > .15 ? 'Rear' : 'Centre', hint: 'Forward digs in and steadies; rear widens the swing and helps casting.', on: v => { cfg.ballast = v; changed(); } }));
   }
+  // Plain-words description of the current build, and how it differs from the standard one.
+  const baseM = {};
+  function metrics(c) {
+    const d = P.phys.derive(c), ca = P.phys.cast(c), o = { d, cast: ca.yd, lo: ca.lo, hi: ca.hi };
+    if (d.kind === 'sub') { let dep = 0, tail = 0, hz = 0; for (let i = 0; i < 2; i++) { const m = P.phys.measure(c, 1.5); dep += m.depth / 2; tail += m.tail / 2; hz += m.hz / 2; } o.depth = dep; o.tail = tail; o.hz = hz; }
+    return o;
+  }
+  function describe(c, m) {
+    const T = P.T[c.tpl], d = m.d, out = [];
+    const fl = d.buoy === 'Sinks' ? `sinks about ${d.vTerm.toFixed(1)} ft a second` : d.buoy === 'Floats' ? 'floats at rest' : 'hangs level in the water at rest';
+    out.push(`A ${fmtIn(c.len)}, ${fmtOz(c.wt)} ${T.short.toLowerCase()} that ${fl}.`);
+    if (d.kind === 'sub') {
+      const w = m.tail < .25 ? 'barely wags, which is how a needle should swim' : `${m.tail < .6 ? 'has a tight' : m.tail < 1.1 ? 'has a medium' : 'has a wide'} wobble, about ${m.tail.toFixed(1)} in each side, ${m.hz < 1.3 ? 'slow and lazy' : m.hz < 2.6 ? 'at a steady beat' : 'fast and nervous'}`;
+      out.push(`On a slow retrieve it ${m.depth < .2 ? 'wakes on the surface' : 'runs about ' + m.depth.toFixed(1) + ' ft down'} and ${w}.`);
+    } else out.push(d.kind === 'walk' ? 'It stays on top and walks side to side when you work the rod.' : 'It stays on top and throws water when you pop it.');
+    out.push(`Expect a cast of about ${m.lo} to ${m.hi} yards with no wind.`);
+    return out;
+  }
+  function deltas(c, m) {
+    const key = c.tpl + (c.blank ? 'b' : '');
+    if (!baseM[key]) { const b0 = P.defaultCfg(c.tpl); b0.blank = c.blank; baseM[key] = metrics(b0); }
+    const b = baseM[key], out = [];
+    const dc = Math.round(m.cast - b.cast);
+    if (Math.abs(dc) >= 3) out.push(`casts about ${Math.abs(dc)} yd ${dc > 0 ? 'farther' : 'shorter'}`);
+    if (m.d.buoy !== b.d.buoy) out.push(`now ${m.d.buoy.toLowerCase()}`);
+    else if (m.d.buoy === 'Sinks' && Math.abs(m.d.vTerm - b.d.vTerm) > .12) out.push(`sinks ${m.d.vTerm > b.d.vTerm ? 'faster' : 'slower'}`);
+    else if (m.d.buoy === 'Floats' && Math.abs(m.d.net - b.d.net) > .12) out.push(`floats ${m.d.net > b.d.net ? 'higher' : 'lower'}`);
+    if (m.d.kind === 'sub') {
+      const dd = m.depth - b.depth;
+      if (Math.abs(dd) >= .25) out.push(`runs ${Math.abs(dd).toFixed(1)} ft ${dd > 0 ? 'deeper' : 'shallower'}`);
+      if (b.tail > .2 && Math.abs(m.tail / b.tail - 1) > .18) out.push(`${m.tail > b.tail ? 'wider' : 'tighter'} wobble`);
+      if (b.hz > .3 && Math.abs(m.hz / b.hz - 1) > .14) out.push(`${m.hz > b.hz ? 'faster' : 'slower'} beat`);
+    }
+    return out;
+  }
+  let sumT = 0, lastSum = null;
+  function refreshSummary() {
+    clearTimeout(sumT);
+    sumT = setTimeout(() => {
+      const m = metrics(cfg), lines = describe(cfg, m), dl = deltas(cfg, m);
+      lastSum = { lines, dl };
+      const h = `<b>What you are building</b><p>${lines.map(esc).join(' ')}</p><p class="dl">${dl.length ? 'Your changes against the standard build: ' + esc(dl.join(', ')) + '.' : 'This is the standard build. Move a slider and this line tells you what changed on the water.'}</p>`;
+      const el = $('#bSum'); if (el) el.innerHTML = h;
+    }, 140);
+  }
   let statT = 0;
   function refreshStats() {
+    refreshSummary();
     const d = P.phys.derive(cfg);
     const st = d.buoy === 'Sinks' ? `Sinks ${d.vTerm.toFixed(1)} ft/s` : d.buoy === 'Floats' ? 'Floats' : 'Suspends';
     const ca = P.phys.cast(cfg);
@@ -478,6 +524,10 @@
     $('#pName').value = cfg.name || '';
     $('#specT').innerHTML = specRows().map(([a, b]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join('') +
       (cfg.blank ? '' : `<tr><td>Colors</td><td><span class="dots">${['back', 'side', 'belly', 'pat'].map(k => `<i style="background:${esc(cfg.paint[k])}"></i>`).join('')}</span></td></tr>`);
+    const m = metrics(cfg), T = P.T[cfg.tpl], nh = T.hangers.length + (cfg.hw.tail ? 1 : 0);
+    const inc = cfg.blank ? ['Printed ASA body, sealed and primed white', 'Through-wired in .051 stainless with belly and tail loops', 'Ballast set for ' + fmtOz(cfg.wt), 'No paint, eyes, hooks or clear coat']
+      : ['Printed ASA body, through-wired in .051 stainless', 'Ballast set so it finishes at ' + fmtOz(cfg.wt), P.paintTier(cfg).name + ' under two coats of epoxy', (cfg.eye.style === 'none' ? 'No eyes' : cfg.eye.size + ' mm ' + (cfg.eye.style === '3d' ? '3D' : 'painted') + ' eyes'), nh + ' × ' + cfg.hw.hook + ' 4X trebles on split rings' + (cfg.hw.dress !== 'none' && cfg.hw.tail ? ', ' + cfg.hw.dress + ' tail' : '')];
+    $('#getT').innerHTML = `<p style="margin:0">${describe(cfg, m).map(esc).join(' ')}</p><ul>${inc.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
     renderPrice(); renderBox();
   }
   function renderPrice() {
@@ -615,7 +665,7 @@
     if (!gl) return;
     const keep = JSON.stringify(cfg);
     const S = P.R.studio;
-    const baits = { darter: 'yellowwhite', bottle: 'bunker', metallip: 'blurple', minnow: 'silverside', pencil: 'mackerel', cupped: 'parrot', needle: 'sandeel', darter2: 'yellow', bottle2: 'bluewhite', needle2: 'black', needle3: 'bone' };
+    const baits = { darter: 'yellowwhite', bottle: 'bunker', metallip: 'blurple', minnow: 'silverside', pencil: 'mackerel', cupped: 'parrot', needle: 'sandeel', darter2: 'yellow', bottle2: 'bluewhite', needle2: 'black', needle3: 'bone', stubby: 'olivewhite', slant: 'herring', walker: 'bone', flared: 'redhead' };
     let i = 0;
     const next = () => {
       if (i >= P.ORDER.length) { try { $('#swimBanner').src = P.R.pool.snapshot(1400, 620, P.defaultCfg('darter', 'bunker')); } catch (e) { } P.R.pool.setModel(cfg); defaultStyle(); P.R.pool.resetCam(); S.setModel(JSON.parse(keep)); return; }
