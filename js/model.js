@@ -34,6 +34,20 @@
     const g = merge(parts);
     trebleCache[k] = g; return g;
   }
+  // Inline single hook: one bend with a wider gape, ring eye turned in line with the point.
+  function singleGeo(s) {
+    const k = 's' + s.toFixed(2);
+    if (trebleCache[k]) return trebleCache[k];
+    const parts = [];
+    const shank = new THREE.CylinderGeometry(.028 * s, .028 * s, .6 * s, 10); shank.translate(0, -.36 * s, 0); parts.push(shank);
+    const eye = new THREE.TorusGeometry(.06 * s, .022 * s, 8, 20); eye.rotateY(Math.PI / 2); eye.translate(0, -.03 * s, 0); parts.push(eye);
+    const curve = new THREE.CatmullRomCurve3([[0, -.66], [.06, -.8], [.24, -.87], [.41, -.77], [.47, -.55], [.44, -.36]].map(([r, y]) => V3(r * s, y * s, 0)));
+    parts.push(new THREE.TubeGeometry(curve, 30, .027 * s, 8, false));
+    const pt = new THREE.ConeGeometry(.027 * s, .12 * s, 8); pt.rotateZ(.3); pt.translate(.425 * s, -.3 * s, 0); parts.push(pt);
+    const barb = new THREE.ConeGeometry(.015 * s, .07 * s, 6); barb.rotateZ(-2.6); barb.translate(.41 * s, -.4 * s, 0); parts.push(barb);
+    const g = merge(parts); g.rotateY(Math.PI);
+    trebleCache[k] = g; return g;
+  }
   function merge(geos) {
     let n = 0; geos.forEach(g => { if (g.index) g = g.toNonIndexed(); n += g.attributes.position.count; });
     const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3); let o = 0;
@@ -103,7 +117,7 @@
     const geo = P.geo.body(cfg, 80), dm = geo.userData.dims;
     const L = dm.L;
     // paint
-    const pkey = JSON.stringify([cfg.paint, cfg.eye.pos, cfg.len, cfg.girth, cfg.tpl]);
+    const pkey = JSON.stringify([cfg.paint, cfg.eye.pos, cfg.len, cfg.girth, cfg.tpl, cfg.relief || 0, cfg.angle]);
     let tex = paintCache.key === pkey ? paintCache.tex : null;
     if (!tex) {
       const c = P.paint.build(cfg, dm);
@@ -115,13 +129,36 @@
     const f = cfg.paint.finish;
     const body = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({
       map: tex.map, roughnessMap: tex.orm, metalnessMap: tex.orm, roughness: 1, metalness: 1,
-      bumpMap: tex.bump, bumpScale: tex.bump ? .012 : 0,
+      bumpMap: tex.bump, bumpScale: tex.bump ? (P.hasRelief(cfg) ? .03 : .012) : 0,
       clearcoat: f === 'matte' ? 0 : f === 'satin' ? .35 : 1, clearcoatRoughness: f === 'satin' ? .35 : .035,
       iridescence: f === 'pearl' ? .9 : 0, iridescenceIOR: 1.35, iridescenceThicknessRange: [200, 700],
       envMapIntensity: 1.1
     }));
     body.castShadow = true; body.receiveShadow = true; body.name = 'body';
     grp.add(body);
+    // jointed body: split the skin at the hinge, hang the rear section on its own pivot
+    let rear = null, xJ = 0;
+    if (P.jointed(cfg)) {
+      const pts = dm.pts, w = 81;
+      xJ = P.jointAt(cfg) * L;
+      let k = pts.findIndex(p => p.x >= xJ); k = Math.max(4, Math.min(pts.length - 5, k));
+      const ix = geo.index.array, fi = [], ri = [];
+      for (let t = 0; t < ix.length; t += 3) {
+        const ring = Math.floor(Math.min(ix[t], ix[t + 1], ix[t + 2]) / w);
+        if (ring <= k - 2) fi.push(ix[t], ix[t + 1], ix[t + 2]); else if (ring >= k + 1) ri.push(ix[t], ix[t + 1], ix[t + 2]);
+      }
+      const gF = geo.clone(), gR = geo.clone(); gF.setIndex(fi); gR.setIndex(ri); gR.translate(-(L / 2 - xJ), 0, 0);
+      gF.userData.dims = dm; geo.dispose(); body.geometry = gF;
+      rear = new THREE.Group(); rear.position.set(L / 2 - xJ, 0, 0); grp.add(rear);
+      const rb = new THREE.Mesh(gR, body.material); rb.name = 'body'; rb.castShadow = true; rb.receiveShadow = true; rear.add(rb);
+      const capM = new THREE.MeshStandardMaterial({ color: 0xcfcdc6, roughness: .7, side: THREE.DoubleSide });
+      for (const [ring, par, off] of [[k - 1, grp, L / 2], [k + 1, rear, xJ]]) {
+        const p = pts[ring], c = new THREE.Mesh(new THREE.CircleGeometry(1, 40), capM);
+        c.scale.set(p.r * dm.wS, p.r * dm.hS, 1); c.rotation.y = Math.PI / 2; c.position.x = off - p.x; par.add(c);
+      }
+      const pin = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, (pts[k + 1].x - pts[k - 1].x) + .06, 10), steelMat());
+      pin.rotation.z = Math.PI / 2; pin.position.x = L / 2 - (pts[k + 1].x + pts[k - 1].x) / 2; grp.add(pin);
+    }
 
     // eyes
     if (cfg.eye.style !== 'none') {
@@ -181,30 +218,32 @@
 
     // hangers, split rings, trebles
     const s = P.HOOKS[cfg.hw.hook] * Math.pow(L / T.len[1], .25);
-    const tg = trebleGeo(s), hm = hookMat(cfg.hw.finish);
+    const rg = P.rig(cfg);
+    const tg = rg.single ? singleGeo(s) : trebleGeo(s), hm = hookMat(cfg.hw.finish);
     const hooks = [];
     const ringR = .11;
-    const mount = (p, tail) => {
-      const loop = wireLoop(.07); loop.position.copy(p); grp.add(loop);
+    const mount = (p, tail, bare, par) => {
+      par = par || grp; if (par !== grp) p.sub(par.position);
+      const loop = wireLoop(.07); loop.position.copy(p); par.add(loop);
       const ring = splitRing(ringR);
-      const piv = new THREE.Group(); piv.position.copy(p).add(V3(tail ? -.06 : 0, tail ? 0 : -.06, 0)); grp.add(piv);
+      const piv = new THREE.Group(); piv.position.copy(p).add(V3(tail ? -.06 : 0, tail ? 0 : -.06, 0)); par.add(piv);
       piv.userData.tail = tail; hooks.push(piv);
-      if (cfg.noHooks) return { piv };
+      if (cfg.noHooks || bare) return { piv };
       ring.position.set(0, -ringR, 0); piv.add(ring);
       const tr = new THREE.Mesh(tg, hm); tr.position.y = -2 * ringR + .02; tr.rotation.y = tail ? Math.PI / 6 : 0; tr.castShadow = true; piv.add(tr);
       return { piv, tr };
     };
     for (const t of T.hangers) {
       const x = t * L;
-      mount(V3(L / 2 - x, -dm.rAt(x) * dm.hS - .035, 0), false);
+      mount(V3(L / 2 - x, -dm.rAt(x) * dm.hS - .035, 0), false, false, rear && x > xJ ? rear : grp);
     }
-    if (cfg.hw.tail) {
-      const m = mount(V3(-L / 2 - .07, 0, 0), true);
-      if (cfg.hw.dress !== 'none') { const d = dressing(cfg, s, cfg.hw.dress); d.position.y = -2 * ringR + .02; m.piv.add(d); }
+    if (rg.tail !== 'none') {
+      const m = mount(V3(-L / 2 - .07, 0, 0), true, rg.tail === 'flag', rear || grp);
+      if (rg.dress !== 'none' && !cfg.noHooks) { const d = dressing(cfg, s, rg.dress); d.position.y = rg.tail === 'flag' ? -.02 : -2 * ringR + .02; m.piv.add(d); }
     }
     // at rest in the studio, hooks hang down; tail hook trails back
     hooks.forEach(h => { if (h.userData.tail) h.rotation.z = -Math.PI / 2 + .25; });
-    grp.userData = Object.assign(grp.userData, { dm, hooks, body });
+    grp.userData = Object.assign(grp.userData, { dm, hooks, body, rear });
     return grp;
   };
   M.dispose = function (grp) {

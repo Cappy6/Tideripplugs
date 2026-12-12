@@ -41,9 +41,9 @@ window.P = window.P || {};
       use: 'Calm bays, flats and light current. Tight, fast wobble and a long cast.',
       planLen: 6, st: [[0, .62], [.08, .8], [.25, .92], [.5, .85], [.75, .62], [.9, .45], [1, .34]],
       hS: 1.22, wS: .78, noseCap: .45, tailCap: .3,
-      len: [4.75, 6, 7.25], wt: 1.125, feat: 'none',
+      len: [4.75, 6, 7.25], wt: 1.3, feat: 'none',
       angle: { label: 'Bill angle', unit: '°', min: 12, def: 25, max: 50, hint: 'Flatter bill dives deeper; steeper bill runs shallow and wider.' },
-      lip: { type: 'bill', w: .62, l: .78 }, hangers: [.33, .62], tail: true, hook: '1/0', tie: 'bill', price: 38, src: 'est',
+      lip: { type: 'bill', w: .62, l: .78 }, hangers: [.33, .62], tail: true, hook: '1/0', tie: 'bill', price: 38, src: 'est', joint: 'opt',
       swim: { kind: 'sub', cl: 2.7, fK: 2.0, amp: 10, mu: .6, umin: .45, ub: 4.6, roll: .9, dive: 4, dmax: 3.3, lat: .8, wander: .06, pivot: .32 }
     },
     pencil: {
@@ -165,12 +165,40 @@ window.P = window.P || {};
       swim: { kind: 'sub', cl: 0, fK: .75, amp: 6, mu: .8, umin: .25, ub: 6, roll: .25, dive: 0, lat: .6, wander: .22, pivot: .35 }
     }
   };
-  P.ORDER = ['darter', 'darter2', 'bottle', 'bottle2', 'metallip', 'minnow', 'pencil', 'cupped', 'needle', 'needle2', 'needle3', 'stubby', 'slant', 'walker', 'flared'];
+  P.T.glide = {
+    name: 'Wideturn Glide', short: 'Jointed slow-sink glide bait',
+    use: 'Open water, flats and calm edges. Sinks slowly, swings in a wide S on a slow retrieve and glides off to one side on a twitch.',
+    planLen: 7, st: [[0, .5], [.1, .95], [.3, 1.15], [.5, 1.1], [.7, .85], [.88, .55], [1, .42]],
+    hS: 1.4, wS: .66, noseCap: .45, tailCap: .3,
+    len: [6, 7, 8.5], wt: 2.68, feat: 'none',
+    angle: { label: 'Joint position', unit: '%', min: 42, def: 50, max: 60, hint: 'Where the body is hinged, as a share of the length from the nose. Further forward swings wider; further back kicks tighter.' },
+    lip: null, hangers: [.3, .68], tail: false, hook: '2/0', tie: 'nose', price: 68, src: 'est', joint: 'always',
+    swim: { kind: 'walk', glide: true, walk: 40, roll: .5, pivot: .4 }
+  };
+  P.ORDER = ['darter', 'darter2', 'bottle', 'bottle2', 'metallip', 'minnow', 'pencil', 'cupped', 'needle', 'needle2', 'needle3', 'stubby', 'slant', 'walker', 'flared', 'glide'];
   P.base = k => P.T[k].base || k;
 
   // Body diameter scale at a given length.
   P.dScale = (T, L) => Math.pow(L / T.planLen, T.dScale || .9);
   P.defWt = (T, L, girth) => T.wt * Math.pow(L / T.len[1], 2.6) * Math.pow(girth || 1, 1.6);
+
+  // Rigging, internal weight, molded detail and joint helpers. All tolerate designs saved before these existed.
+  P.rig = function (cfg) {
+    const h = cfg.hw, T = P.T[cfg.tpl];
+    const tail = h.tailRig || (h.tail === false ? 'none' : 'hook');
+    const single = h.rig === 'single';
+    const dress = tail === 'none' ? 'none' : (tail === 'flag' && h.dress === 'none' ? 'bucktail' : h.dress);
+    return { single, tail, tailHook: tail === 'hook', dress, n: T.hangers.length + (tail === 'hook' ? 1 : 0), word: single ? 'inline singles' : 'trebles' };
+  };
+  P.relief = cfg => cfg.relief || {};
+  P.hasRelief = cfg => { const r = P.relief(cfg); return !!(r.gill || r.scale || r.fin); };
+  P.RELIEF_ADD = 4;
+  P.WSYS = { fixed: { name: 'Fixed ballast', add: 0 }, rattle: { name: 'Rattle chamber', add: 4 }, slide: { name: 'Sliding cast weight', add: 7 } };
+  P.canSlide = k => ['darter', 'bottle', 'metallip', 'glide'].includes(P.base(k));
+  P.wsys = cfg => { const k = cfg.wsys || 'fixed'; return k === 'slide' && !P.canSlide(cfg.tpl) ? 'fixed' : k; };
+  P.jointed = cfg => { const j = P.T[cfg.tpl].joint; return j === 'always' || (j === 'opt' && !!cfg.joint); };
+  P.jointAt = cfg => P.T[cfg.tpl].joint === 'always' ? cfg.angle / 100 : .56;
+  P.JOINT_ADD = 14;
 
   P.HOOKS = { '1': 1.05, '1/0': 1.2, '2/0': 1.35, '3/0': 1.5, '4/0': 1.68, '5/0': 1.85 };
 
@@ -222,8 +250,8 @@ window.P = window.P || {};
       paint: { bait: bait || 'bunker', back: b.back, side: b.side, belly: b.belly, pattern: b.pattern, pat: b.pat,
         chrome: b.chrome, finish: b.finish, blend: b.blend, gill: b.gill, head: b.head, scales: b.grp === 'bait', scaleSize: 1 },
       eye: { pos: bs === 'pencil' || bs === 'needle' ? .1 : .13, up: .3, size: 8, iris: '#e9c21a', style: '3d' },
-      hw: { hook: T.hook, finish: 'tinned', dress: bs === 'darter' || bs === 'needle' ? 'bucktail' : 'none', dressColor: '#f1eee6', tail: true },
-      name: '', blank: false
+      hw: { hook: T.hook, finish: 'tinned', dress: bs === 'darter' || bs === 'needle' ? 'bucktail' : 'none', dressColor: '#f1eee6', tail: T.tail !== false, tailRig: T.tail !== false ? 'hook' : 'none', rig: 'treble' },
+      name: '', blank: false, wsys: 'fixed', joint: false, relief: { gill: false, scale: false, fin: false }
     };
   };
   P.applyBait = function (cfg, key) {

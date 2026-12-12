@@ -168,6 +168,24 @@
       g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
     }
 
+    // Molded detail (gill plate, scales, fin rays): sampled from the same function that cuts the print file
+    const hasRel = P.hasRelief(cfg);
+    if (hasRel) {
+      const rw = Math.ceil(W / 2), rh = Math.ceil(Hh / 2), rc = canvas(rw, rh), rg2 = rc.getContext('2d'), im = rg2.createImageData(rw, rh);
+      for (let yy = 0; yy < rh; yy++) {
+        const th = (yy + .5) / rh * Math.PI;
+        for (let xx = 0; xx < rw; xx++) {
+          const dep = P.geo.reliefDepth(cfg, dm, (xx + .5) / rw * L, th);
+          const v = Math.max(0, Math.min(255, 255 + dep * 25.4 / .45 * 200)), o4 = (yy * rw + xx) * 4;
+          im.data[o4] = im.data[o4 + 1] = im.data[o4 + 2] = v; im.data[o4 + 3] = 255;
+        }
+      }
+      rg2.putImageData(im, 0, 0);
+      b.globalCompositeOperation = 'multiply'; b.drawImage(rc, 0, 0, W, Hh); b.globalCompositeOperation = 'source-over';
+      g.globalAlpha = .22; g.globalCompositeOperation = 'multiply'; g.drawImage(rc, 0, 0, W, Hh);
+      g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    }
+
     // Roughness (G) / metalness (B) map
     const orm = canvas(W, Hh), o = orm.getContext('2d');
     const rough0 = { gloss: .38, satin: .5, matte: .82, flake: .3, pearl: .3 }[p.finish] || .4;
@@ -181,7 +199,7 @@
     if (p.finish === 'flake') {
       for (let i = 0; i < 9000; i++) { o.fillStyle = `rgb(0,${40 + r() * 60 | 0},${200 + r() * 55 | 0})`; o.fillRect(r() * W, r() * Hh, 2, 2); }
     }
-    return { map: compose(half), orm: compose(orm), bump: p.scales ? compose(bump) : null };
+    return { map: compose(half), orm: compose(orm), bump: p.scales || hasRel ? compose(bump) : null };
   };
 
   /* Printable waterslide decal sheet: the paint unwrapped into one flat decal per side, true size at 300 dpi on US Letter. */

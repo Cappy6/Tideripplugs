@@ -362,6 +362,7 @@
       // pose
       pivot.position.set(0, sim.z, sim.lat);
       pivot.rotation.set(sim.roll + sim.spin, -sim.yaw, -sim.pitch, 'YZX');
+      if (S.model && S.model.userData.rear) S.model.userData.rear.rotation.y = -(sim.jr || 0);
       // ground scroll
       tt.offset.x = (sim.ground / 2) % 1; tw.offset.x = tt.offset.x;
       // particles drift with the water

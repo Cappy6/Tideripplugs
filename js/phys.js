@@ -10,7 +10,7 @@
    One shedding strength per shape (swim.cl) and the low-speed and blowout limits are calibrated, not derived. */
 (function (P) {
   const F = P.phys = {};
-  F.KS = .15; F.AC = 4;
+  F.KS = .15; F.AC = 4; F.JW = 2; F.JZ = .3; F.JG = 1;
   const RHO = 1025, G = 9.81, FT = .3048, IN = .0254, OZ = .02835;
   const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   const cl = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -18,7 +18,7 @@
   /* Cast distance: point-mass flight with gravity, air drag on the plug, and drag from the line it tows.
      Launch speed falls with plug weight for a fixed caster (rod tip speed limit plus arm/rod inertia).
      Flight drag coefficients are per shape (a tail-heavy pencil flies end-on, a metal lip tumbles). */
-  const FLY = { darter: .62, bottle: .8, metallip: .95, minnow: .7, pencil: .42, cupped: .66, needle: .46 };
+  const FLY = { darter: .62, bottle: .8, metallip: .95, minnow: .7, pencil: .42, cupped: .66, needle: .46, glide: .78 };
   F.CASTER = { Vt: 56, M: .075, angle: 40, h: 2.4, line: .00028, Cf: .011, T0: .22 };
   F.BOAT = { Vt: 44, M: .05, angle: 36, h: 1.9 };
   F.cast = function (cfg, o) {
@@ -26,11 +26,13 @@
     const T = P.T[cfg.tpl], dm = P.geo.dims(cfg), bal = cfg.ballast || 0, lip = cfg.lipS || 1;
     const m = cfg.wt * OZ;
     const Af = Math.PI * dm.R * dm.R * dm.hS * dm.wS * IN * IN;
-    let cd = FLY[P.base(cfg.tpl)] * (1 - .1 * bal);
+    // a sliding weight runs to the tail on the cast, so the plug flies tail first and steadier; a jointed body flutters
+    const ws = P.wsys(cfg), rg = P.rig(cfg);
+    let cd = FLY[P.base(cfg.tpl)] * (1 - .1 * (ws === 'slide' ? 1 : bal)) * (ws === 'slide' ? .93 : 1) * (T.joint === 'opt' && P.jointed(cfg) ? 1.08 : 1);
     if (P.base(cfg.tpl) === 'pencil') cd *= 1.25 - .5 * cfg.angle / 100;      // more tail weight, cleaner flight
     let CdA = cd * Af;
     if (T.lip) CdA += .9 * T.lip.w * T.lip.l * lip * lip * IN * IN * (T.lip.type === 'metal' ? 1 : .6);
-    if (!cfg.blank && cfg.hw.dress !== 'none' && cfg.hw.tail) CdA += (cfg.hw.dress === 'bucktail' ? .1 : .06) * Af;
+    if (!cfg.blank && rg.dress !== 'none') CdA += (rg.dress === 'bucktail' ? .1 : .06) * Af;
     const v0 = C.Vt / Math.sqrt(1 + m / C.M), a = C.angle * Math.PI / 180, rho = 1.2, g = 9.81, dt = .004;
     let x = 0, y = C.h, vx = v0 * Math.cos(a), vy = v0 * Math.sin(a), s = 0, t = 0;
     while (y > 0 && t < 12) {
@@ -50,7 +52,9 @@
     const net = disp - W;
     const aF = T.feat === 'cup' ? cfg.angle / T.angle.def : cfg.angle / T.angle.def;
     const Lr = L / T.len[1], Wr = W / P.defWt(T, L, cfg.girth), Dr = cfg.girth, lip = cfg.lipS || 1;
-    const bal = cfg.ballast || 0; // -1 nose .. +1 tail
+    // a sliding weight rolls forward and parks there on the retrieve
+    const bal = (cfg.ballast || 0) - (P.wsys(cfg) === 'slide' ? .5 : 0); // -1 nose .. +1 tail
+    const rg = P.rig(cfg);
     const k0 = S.kind;
     const d = { T, S, dm, vol: vg.vol, area: vg.area, disp, net, W, L, R: dm.R, kind: S.kind };
     // geometric areas (m^2)
@@ -74,8 +78,8 @@
     {
       const pts = dm.pts, Lm = L * IN, hk = (P.HOOKS[cfg.hw.hook] || 1.3);
       const blank = !!cfg.blank;
-      const mHook = blank ? 0 : (hk * 2.2 + .6) * 1e-3, mLip = T.lip ? T.lip.w * T.lip.l * lip * lip * 2.2e-3 : 0;
-      const hookX = T.hangers.map(t => t * Lm).concat(cfg.hw.tail ? [Lm + .01] : []);
+      const mHook = blank ? 0 : (hk * 2.2 + .6) * 1e-3 * (rg.single ? .45 : 1), mLip = T.lip ? T.lip.w * T.lip.l * lip * lip * 2.2e-3 : 0;
+      const hookX = T.hangers.map(t => t * Lm).concat(rg.tailHook ? [Lm + .01] : []);
       const mHw = .0035 + hookX.length * mHook + mLip;
       const ballPos = (P.base(cfg.tpl) === 'pencil' ? .72 : P.base(cfg.tpl) === 'needle' ? .78 : .5 + .14 * bal) * Lm;
       // shell and core follow the section area; whatever weight is left is the ballast slug
@@ -98,11 +102,19 @@
       for (const hx of hookX) Iz0 += mHook * (hx - xcg) ** 2;
       // strips: x forward from CG, w = side-on width, ma = added mass per metre for sideways motion
       const strips = seg.map(sg => ({ x: xcg - sg.x, w: 2 * sg.r * dm.hS, ma: RHO * Math.PI * (sg.r * dm.hS) ** 2, dx: sg.dx }));
+      // jointed body: the rear section swings on its hinge, so it resists the front section's yaw only about half as much
+      if (P.jointed(cfg)) {
+        const ja = P.jointAt(cfg), xj = xcg - ja * Lm;
+        for (const st of strips) if (st.x < xj) { st.w *= .5; st.ma *= .5; }
+        d.joint = { xj, lr: (1 - ja) * Lm, at: ja };
+      }
       let mA = 0, IA = 0;
       for (const st of strips) { mA += st.ma * st.dx; IA += st.ma * st.dx * st.x * st.x; }
       const rN = pts[0].r * IN * dm.hS, rT = pts[pts.length - 1].r * IN * dm.hS;
       // hooks and tail dressing: drag areas (m^2) and where they sit
-      const hooks = blank ? [] : hookX.map((hx, i) => ({ x: xcg - hx, cda: 1.1e-4 * hk * hk * (cfg.hw.tail && i === hookX.length - 1 && cfg.hw.dress !== 'none' ? (cfg.hw.dress === 'bucktail' ? 3.2 : 2.2) : 1) }));
+      const hA = 1.1e-4 * hk * hk, dA = rg.dress === 'bucktail' ? 2.2 : rg.dress === 'feather' ? 1.2 : 0;
+      const hooks = blank ? [] : hookX.map(hx => ({ x: xcg - hx, cda: hA * (rg.single ? .5 : 1) }));
+      if (!blank && dA) hooks.push({ x: xcg - Lm - .01, cda: hA * dA });
       // lip or face: width that sets the shedding frequency, and how far below the roll axis its force acts
       let wS = 2 * dm.r0 * IN * dm.wS, zl = .35 * dm.r0 * IN * dm.hS;
       if (T.lip) { wS = T.lip.w * lip * Math.pow(Lr, .7) * IN; zl = (dm.r0 * dm.hS + .5 * T.lip.l * lip * Math.sin(ar)) * IN; }
@@ -125,6 +137,7 @@
     // topwater
     const tw = P.base(cfg.tpl) === 'pencil' ? cfg.angle / 100 : .5;
     d.walk = S.walk ? S.walk * Math.pow(Lr, .3) * (.6 + tw * .7) * Math.pow(Wr, .15) * (1 + .1 * bal) : 0;
+    d.glide = !!S.glide; if (d.glide) d.walk *= 1 - (cfg.angle - 50) / 100 * 1.5;
     d.cup = P.base(cfg.tpl) === 'cupped' ? cfg.angle : 0;
     // rest attitude (pitch, + = nose down). Tail weighting stands plugs tail-down.
     const tailBias = P.base(cfg.tpl) === 'pencil' ? (tw - .3) * 1.6 : bal * .35;
@@ -141,7 +154,7 @@
     set(cfg) { this.cfg = cfg; this.d = F.derive(cfg); }
     reset() {
       const d = this.d;
-      this.t = 0; this.x = .4; this.v = 0; this.yaw = 0; this.yawV = 0; this.yawA = 0; this.lat = 0; this.latV = 0; this.q = .1; this.qV = 0;
+      this.t = 0; this.x = .4; this.v = 0; this.yaw = 0; this.yawV = 0; this.yawA = 0; this.lat = 0; this.latV = 0; this.q = .1; this.qV = 0; this.jr = 0; this.phi = 0; this.phiV = 0;
       this.z = d.net > 0 ? -d.R / 12 * .2 : -1.5; this.w = 0;
       this.roll = 0; this.rollV = 0; this.pitch = d.restPitch; this.spin = 0;
       this.noise = 0; this.pulse = 9; this.side = 1; this.walkT = 0; this.cyc = 0; this.ground = 0; this.water = 0;
@@ -188,7 +201,8 @@
       this.bo += (bo - this.bo) * Math.min(1, h * 3);
       const Fd = k === 'sub' ? q * d.Kd * (1 - .85 * this.bo) : 0;
       const Fdz = Fd * (1 - depth / Math.max(.2, d.Dmax));
-      const Fl = Tn * Math.sin(alpha) + q * d.Ap * (k === 'sub' ? .05 : .03);
+      // a sinking glide bait is held up by the line, more the deeper it runs below the rod tip
+      let Fl = Tn * Math.sin(alpha) + q * d.Ap * (k === 'sub' ? .05 : .03) ; if (d.glide) Fl *= depth;
       const w = this.w;
       const Fv = -.5 * RHO * 1.1 * d.Ap * Math.abs(w) * w;
       const madd = d.m + RHO * d.V * (.3 + .7 * sub);
@@ -264,28 +278,40 @@
         this.act = 1;
         let yawT;
         if (k === 'walk') {
-          this.walkT *= Math.exp(-h / .9);
+          this.walkT *= Math.exp(-h / (d.glide ? 1.3 : .9));
           yawT = this.side * d.walk * Math.PI / 180 * this.walkT;
-          if (c.style !== 'walk') yawT = Math.sin(this.t * (2 + U)) * .08 * sm(.3, 1, U);
+          if (c.style !== 'walk') yawT = d.glide ? Math.sin(this.t * (1.3 + .9 * U)) * d.walk / 40 * .3 * sm(.2, .9, U) : Math.sin(this.t * (2 + U)) * .08 * sm(.3, 1, U);
         } else {
           this.walkT *= Math.exp(-h / .5);
           yawT = this.side * .2 * this.walkT;
           if (c.style !== 'pop' && U > .6 && Math.random() < h * 2.5) this.events.push({ type: 'chug', s: U * .5 });
         }
-        const wy = 9, zt = .38;
+        const wy = d.glide ? 5 : 9, zt = d.glide ? .5 : .38;
         this.yawV += (wy * wy * (yawT - this.yaw) - 2 * zt * wy * this.yawV) * h; this.yaw += this.yawV * h;
-        this.lat += (U * Math.sin(this.yaw) * .5 - this.lat * .9) * h;
+        this.lat += (U * Math.sin(this.yaw) * (d.glide ? 2 : .5) - this.lat * (d.glide ? .6 : .9)) * h;
         const rollT = -this.yawV * .04 * d.roll;
         this.rollV += (100 * (rollT - this.roll) - 10 * this.rollV) * h; this.roll += this.rollV * h;
         const pT = d.restPitch * (1 - sm(0, 1.6, U)) + (k === 'pop' ? .35 * Math.exp(-(this.cyc - this.lastPulse) / .25) * (c.style === 'pop' ? 1 : 0) : 0);
         this.pitch += (pT - this.pitch) * Math.min(1, h * 6);
         this.status = U < .05 ? 'Resting tail-down' : k === 'walk' ? (c.style === 'walk' ? 'Walking the dog' : 'Skating') : (c.style === 'pop' ? 'Popping' : 'Chugging');
-        if (d.net < 0 && !atSurf) this.status = 'Sinking';
+        if (d.glide) this.status = U < .05 ? (d.net < 0 ? 'Sinking slowly' : 'Resting') : c.style === 'walk' ? 'Gliding side to side' : 'Swimming a wide S';
+        else if (d.net < 0 && !atSurf) this.status = 'Sinking';
+      }
+      // jointed body: the rear section trails behind its hinge like a trailer, up to the joint's stop
+      if (d.joint) {
+        const J = d.joint, vl = (k === 'sub' ? this.latV : 0) + J.xj * Math.cos(this.yaw) * this.yawV;
+        // flow straightens it, the hinge drags it sideways, and its own inertia makes it whip (F.JW, F.JZ calibrated)
+        const Ue = Math.max(Um, .05), wn = F.JW * Ue / (J.lr * .5);
+        this.phiV += (wn * wn * (vl * Math.cos(this.phi) / Ue - Math.sin(this.phi) + F.JG * Math.sin(this.yaw)) - 2 * F.JZ * wn * this.phiV) * h;
+        this.phi += this.phiV * h;
+        const jr = cl(this.phi - this.yaw, -.6, .6);
+        if (jr !== this.phi - this.yaw) { this.phi = this.yaw + jr; this.phiV = this.yawV; }
+        this.jr = jr;
       }
     }
     onPulse() {
       const d = this.d;
-      if (d.kind === 'walk') { this.side *= -1; this.walkT = 1; this.events.push({ type: 'splash', s: .7 + d.walk / 80 }); }
+      if (d.kind === 'walk') { this.side *= -1; this.walkT = 1; this.events.push(d.glide ? { type: 'bubbles', n: 3 } : { type: 'splash', s: .7 + d.walk / 80 }); }
       else if (d.kind === 'pop') { this.side = Math.random() < .5 ? -1 : 1; this.walkT = 1; this.events.push({ type: 'pop', s: .5 + d.cup * 3 }); }
       else { this.yawV += (Math.random() < .5 ? -1 : 1) * 2.5; this.events.push({ type: 'bubbles', n: 4 }); }
     }
@@ -302,13 +328,14 @@
     const c = { reel, current: 0, style, cadence: .8 };
     const dt = 1 / 500;
     if (s.d.net < 0) s.z = -1; else for (let i = 0; i < 4 * 500; i++) s.sub(dt, c);
-    let zs = 0, n = 0, yMax = 0, rMax = 0, cross = 0, prev = s.yaw, bo = 0;
+    let zs = 0, n = 0, yMax = 0, rMax = 0, cross = 0, prev = s.yaw, bo = 0, tMax = 0;
     for (let i = 0; i < 6 * 500; i++) {
       s.sub(dt, c);
       zs += s.z; n++; yMax = Math.max(yMax, Math.abs(s.yaw)); rMax = Math.max(rMax, Math.abs(s.roll)); bo = Math.max(bo, s.bo);
       if ((prev < 0) !== (s.yaw < 0)) cross++; prev = s.yaw;
+      if (s.d.joint) tMax = Math.max(tMax, Math.abs(s.d.joint.xj * Math.sin(s.yaw) - s.d.joint.lr * Math.sin(s.phi)) / IN);
     }
-    return { depth: -zs / n, yaw: yMax * 180 / Math.PI, roll: rMax * 180 / Math.PI, hz: cross / 2 / 6, bo, tail: Math.sin(yMax) * cfg.len * (1 - s.d.pivot) };
+    return { depth: -zs / n, yaw: yMax * 180 / Math.PI, roll: rMax * 180 / Math.PI, hz: cross / 2 / 6, bo, tail: s.d.joint ? tMax : Math.sin(yMax) * cfg.len * (1 - s.d.pivot) };
   };
   F.sweep = function (cfg) {
     const out = [];
@@ -321,21 +348,28 @@
     const d = F.derive(cfg), T = d.T, dm = d.dm;
     const volCc = d.vol * 16.387, areaCm2 = d.area * 6.4516;
     const target = cfg.wt * 28.35; // g
-    const hw = 3.5 + (T.hangers.length + (cfg.hw.tail ? 1 : 0)) * (P.HOOKS[cfg.hw.hook] * 2.2 + .6) + (T.lip ? T.lip.w * T.lip.l * 2.2 : 0) + (cfg.hw.dress !== 'none' ? 1.2 : 0);
+    const rg = P.rig(cfg), ws = P.wsys(cfg), jt = P.jointed(cfg) ? P.jointAt(cfg) : 0;
+    const hw = 3.5 + rg.n * (P.HOOKS[cfg.hw.hook] * 2.2 + .6) * (rg.single ? .45 : 1) + (T.lip ? T.lip.w * T.lip.l * 2.2 : 0) + (rg.dress !== 'none' ? 1.2 : 0) + (jt ? 2 : 0);
     const shell = areaCm2 * .16 * 1.07; // 1.6 mm ASA walls
     const epoxy = areaCm2 * .025 * 1.15 + 1.5; // topcoat and paint
     const coreVol = Math.max(0, volCc - areaCm2 * .16);
     let infill = .15;
     let ballast = target - hw - shell - epoxy - coreVol * 1.07 * infill;
-    const ballastPos = P.base(cfg.tpl) === 'pencil' ? .72 : P.base(cfg.tpl) === 'needle' ? .78 : .5 + .14 * (cfg.ballast || 0);
+    // light plugs: thinner walls and less infill leave room for ballast
+    let light = false;
+    if (ballast < 3) { light = true; infill = .08; ballast = target - hw - shell * .75 - epoxy - coreVol * 1.07 * infill; }
+    let ballastPos = P.base(cfg.tpl) === 'pencil' ? .72 : P.base(cfg.tpl) === 'needle' ? .78 : .5 + .14 * (cfg.ballast || 0);
+    if (ws === 'slide') ballastPos = .6;
+    if (jt) ballastPos = Math.min(ballastPos, jt - .16);
     const xc = ballastPos * dm.L;
     const rb = Math.min(.42 * dm.rAt(xc) * Math.min(dm.hS, dm.wS), .24);
     const vb = Math.max(0, ballast) / 7.0; // lead shot + epoxy ~7 g/cc
     let lc = vb / 16.387 / (Math.PI * rb * rb);
     lc = Math.max(.25, Math.min(lc, .45 * dm.L));
-    const x0 = Math.max(.15 * dm.L, xc - lc / 2), x1 = Math.min(.92 * dm.L, xc + lc / 2);
+    if (ws === 'slide') lc = Math.max(lc, .3 * dm.L); // track for the weight to travel
+    const x0 = Math.max(.15 * dm.L, xc - lc / 2), x1 = Math.min((jt ? jt - .05 : .92) * dm.L, xc + lc / 2);
     return {
-      d, volCc, areaCm2, target, hw, shell, epoxy, infill, ballast, core: coreVol * 1.07 * infill, rb, chamber: ballast > 1 ? { x0, x1, r: rb } : null,
+      d, wsys: ws, joint: jt, light, volCc, areaCm2, target, hw, shell: light ? shell * .75 : shell, epoxy, infill, ballast, core: coreVol * 1.07 * infill, rb, chamber: ballast > 1 || ws !== 'fixed' ? { x0, x1, r: rb } : null,
       hangers: T.hangers.map(t => t * dm.L), wire: dm.L + 2.5
     };
   };

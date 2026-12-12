@@ -39,6 +39,7 @@
 
   // ---------- routing ----------
   let route = 'home';
+  let tuneFor = '';
   function go() {
     const h = (location.hash || '#home').slice(1);
     route = ['home', 'build', 'swim', 'advisor', 'order', 'maker'].includes(h) ? h : 'home';
@@ -51,6 +52,7 @@
       else if (route === 'swim') {
         if (poolRebuild || !P.R.pool.model) { P.R.pool.setModel(cfg); poolRebuild = false; P.R.pool.resetCam(); }
         P.R.attach($('#stage-swim'), 'pool');
+        if (tuneFor !== cfg.tpl) { tuneFor = cfg.tpl; defaultStyle(); renderTune(); }
       } else P.R.active = null;
     }
     if (route === 'order') renderOrder();
@@ -94,11 +96,14 @@
     const paint = cfg.paint, eye = cfg.eye;
     const n = P.defaultCfg(k, cfg.paint.bait);
     if (keepPaint !== false) { n.paint = paint; n.eye.iris = eye.iris; n.eye.style = eye.style; n.eye.size = eye.size; }
-    n.hw.finish = cfg.hw.finish; n.hw.dressColor = cfg.hw.dressColor; n.hw.dress = cfg.hw.dress; n.hw.tail = cfg.hw.tail;
+    n.hw.finish = cfg.hw.finish; n.hw.dressColor = cfg.hw.dressColor; n.hw.rig = cfg.hw.rig || 'treble';
+    if (P.base(k) !== 'glide' && P.base(cfg.tpl) !== 'glide') { n.hw.dress = cfg.hw.dress; n.hw.tailRig = P.rig(cfg).tail; n.hw.tail = n.hw.tailRig === 'hook'; }
+    n.relief = Object.assign({ gill: false, scale: false, fin: false }, cfg.relief || {});
+    n.wsys = cfg.wsys === 'slide' && !P.canSlide(k) ? 'fixed' : (cfg.wsys || 'fixed');
     cfg = n;
     renderTplChips();
     changed('tpl');
-    if (route === 'swim') { P.R.pool.setModel(cfg); P.R.pool.resetCam(); defaultStyle(); renderTune(); }
+    if (route === 'swim') { P.R.pool.setModel(cfg); P.R.pool.resetCam(); defaultStyle(); renderTune(); tuneFor = cfg.tpl; }
   }
 
   // ---------- shape pane ----------
@@ -116,6 +121,17 @@
     el.append(sh.len, sh.girth, sh.wt, sh.angle);
     if (T.lip) el.append(slider({ id: 'lip', label: T.lip.type === 'metal' ? 'Lip size' : 'Bill size', min: .8, max: 1.25, step: .01, value: cfg.lipS, fmt: v => Math.round(v * 100) + '%', hint: 'Bigger lip: wider, stronger action and more pull.', on: v => { cfg.lipS = v; changed(); } }));
     if (T.swim.kind === 'sub') el.append(slider({ id: 'bal', label: 'Ballast position', min: -1, max: 1, step: .05, value: cfg.ballast, fmt: v => v < -.15 ? 'Forward' : v > .15 ? 'Rear' : 'Centre', hint: 'Forward digs in and steadies; rear widens the swing and helps casting.', on: v => { cfg.ballast = v; changed(); } }));
+    const box = document.createElement('div'); box.className = 'opts';
+    const ws = P.wsys(cfg), rl = P.relief(cfg);
+    box.innerHTML = `<div><span class="lab">Inside the body</span><div class="seg" id="wsSeg"></div><p class="small" id="wsNote" style="margin:6px 0 0"></p></div>` +
+      (T.joint === 'opt' ? `<label class="tog"><input type="checkbox" id="tJoint"> Jointed body, +$${P.JOINT_ADD}</label><p class="small" style="margin:-6px 0 0">Hinged behind the middle for a looser, snakier swim. Casts a little shorter.</p>` : '') +
+      `<div><span class="lab">Molded into the body, +$${P.RELIEF_ADD} for any</span><label class="tog"><input type="checkbox" data-r="gill"> Gill plates</label><label class="tog"><input type="checkbox" data-r="scale"> Scale texture</label><label class="tog"><input type="checkbox" data-r="fin"> Fin rays</label></div>`;
+    el.append(box);
+    const wsItems = [['fixed', 'Fixed weight'], ['rattle', 'Rattle +$' + P.WSYS.rattle.add]].concat(P.canSlide(cfg.tpl) ? [['slide', 'Sliding weight +$' + P.WSYS.slide.add]] : []);
+    const wsNote = () => { $('#wsNote').textContent = { fixed: 'Ballast is locked in place. Silent, and every copy swims the same.', rattle: 'The same weight as loose steel balls in a chamber, so the plug knocks as it swims.', slide: 'The weight runs to the tail on the cast for distance, then rolls forward and parks for the retrieve.' }[P.wsys(cfg)]; };
+    seg($('#wsSeg'), wsItems, ws, k => { pushUndo(); cfg.wsys = k; wsNote(); changed(); }); wsNote();
+    if ($('#tJoint')) { $('#tJoint').checked = !!cfg.joint; $('#tJoint').onchange = e => { pushUndo(); cfg.joint = e.target.checked; changed(); if (route === 'swim') P.R.pool.setModel(cfg, true); }; }
+    box.querySelectorAll('input[data-r]').forEach(i => { i.checked = !!rl[i.dataset.r]; i.onchange = () => { pushUndo(); cfg.relief = Object.assign({ gill: false, scale: false, fin: false }, cfg.relief || {}); cfg.relief[i.dataset.r] = i.checked; changed(); }; });
   }
   // Plain-words description of the current build, and how it differs from the standard one.
   const baseM = {};
@@ -131,7 +147,14 @@
     if (d.kind === 'sub') {
       const w = m.tail < .25 ? 'barely wags, which is how a needle should swim' : `${m.tail < .6 ? 'has a tight' : m.tail < 1.1 ? 'has a medium' : 'has a wide'} wobble, about ${m.tail.toFixed(1)} in each side, ${m.hz < 1.3 ? 'slow and lazy' : m.hz < 2.6 ? 'at a steady beat' : 'fast and nervous'}`;
       out.push(`On a slow retrieve it ${m.depth < .2 ? 'wakes on the surface' : 'runs about ' + m.depth.toFixed(1) + ' ft down'} and ${w}.`);
-    } else out.push(d.kind === 'walk' ? 'It stays on top and walks side to side when you work the rod.' : 'It stays on top and throws water when you pop it.');
+    } else out.push(d.glide ? 'On a slow retrieve it swings in a wide S a foot or two down, and it glides off to one side each time you twitch it.' : d.kind === 'walk' ? 'It stays on top and walks side to side when you work the rod.' : 'It stays on top and throws water when you pop it.');
+    const ex = [], rg = P.rig(c), rl = P.relief(c), ws = P.wsys(c);
+    if (P.jointed(c)) ex.push('a hinged, two-piece body');
+    if (ws === 'rattle') ex.push('a rattle'); if (ws === 'slide') ex.push('a sliding cast weight');
+    const rn = [rl.gill && 'gill plates', rl.scale && 'scales', rl.fin && 'fin rays'].filter(Boolean);
+    if (rn.length) ex.push(rn.join(', ').replace(/, ([^,]*)$/, ' and $1') + ' molded into the body');
+    if (!c.blank && rg.single) ex.push('inline single hooks');
+    if (ex.length) out.push('It has ' + ex.join(', ').replace(/, ([^,]*)$/, ' and $1') + '.');
     out.push(`Expect a cast of about ${m.lo} to ${m.hi} yards on a 10 ft surf rod, or ${m.blo} to ${m.bhi} on a 7 ft boat rod, with no wind.`);
     return out;
   }
@@ -150,6 +173,11 @@
       if (b.tail > .2 && Math.abs(m.tail / b.tail - 1) > .18) out.push(`${m.tail > b.tail ? 'wider' : 'tighter'} wobble`);
       if (b.hz > .3 && Math.abs(m.hz / b.hz - 1) > .14) out.push(`${m.hz > b.hz ? 'faster' : 'slower'} beat`);
     }
+    const c0 = P.defaultCfg(c.tpl), ws = P.wsys(c);
+    if (P.jointed(c) !== P.jointed(c0)) out.push('jointed body');
+    if (ws !== 'fixed') out.push(ws === 'rattle' ? 'rattle' : 'sliding weight');
+    if (P.hasRelief(c)) out.push('molded detail');
+    if (!c.blank && P.rig(c).single) out.push('inline singles');
     return out;
   }
   let sumT = 0, lastSum = null;
@@ -158,7 +186,12 @@
     sumT = setTimeout(() => {
       const m = metrics(cfg), lines = describe(cfg, m), dl = deltas(cfg, m);
       lastSum = { lines, dl };
-      const h = `<b>What you are building</b><p>${lines.map(esc).join(' ')}</p><p class="dl">${dl.length ? 'Your changes against the standard build: ' + esc(dl.join(', ')) + '.' : 'This is the standard build. Move a slider and this line tells you what changed on the water.'}</p>`;
+      const b0 = baseM[cfg.tpl + (cfg.blank ? 'b' : '')], fl = x => x.d.buoy === 'Sinks' ? 'Sinks ' + x.d.vTerm.toFixed(1) + ' ft/s' : x.d.buoy;
+      const rows = [['At rest', fl(m), fl(b0)]];
+      if (m.d.kind === 'sub') rows.push(['Runs at', m.depth < .15 ? 'Surface' : m.depth.toFixed(1) + ' ft', b0.depth < .15 ? 'Surface' : b0.depth.toFixed(1) + ' ft'], ['Tail swing', m.tail.toFixed(1) + ' in', b0.tail.toFixed(1) + ' in'], ['Beat', m.hz.toFixed(1) + ' a second', b0.hz.toFixed(1) + ' a second']);
+      rows.push(['Surf rod cast', m.lo + ' to ' + m.hi + ' yd', b0.lo + ' to ' + b0.hi + ' yd'], ['Boat rod cast', m.blo + ' to ' + m.bhi + ' yd', b0.blo + ' to ' + b0.bhi + ' yd']);
+      const cmp = dl.length ? `<table class="cmp"><tr><th></th><th>Your build</th><th>Standard ${esc(P.T[cfg.tpl].name)}</th></tr>${rows.map(r => `<tr class="${r[1] !== r[2] ? 'ch' : ''}"><td>${r[0]}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('')}</table>` : '';
+      const h = `<b>What you are building</b><p>${lines.map(esc).join(' ')}</p><p class="dl">${dl.length ? 'Your changes against the standard build: ' + esc(dl.join(', ')) + '.' : 'This is the standard build. Change anything and a side-by-side comparison shows up here.'}</p>${cmp}`;
       const el = $('#bSum'); if (el) el.innerHTML = h;
     }, 140);
   }
@@ -173,7 +206,7 @@
     if ($('#bStats').children.length < 5) draw([]);
     clearTimeout(statT);
     statT = setTimeout(() => {
-      if (d.kind !== 'sub') return draw([['Action', d.kind === 'walk' ? 'Walks on top' : 'Pops on top']]);
+      if (d.kind !== 'sub') return draw([['Action', d.glide ? 'Glides in an S' : d.kind === 'walk' ? 'Walks on top' : 'Pops on top']]);
       const m = P.phys.measure(cfg, 1.5);
       draw([['Runs at', m.depth < .15 ? 'Surface' : m.depth.toFixed(1) + ' ft'], ['Tail swing', m.tail.toFixed(1) + ' in']]);
     }, 60);
@@ -240,16 +273,20 @@
   function renderHW() {
     const el = $('#pane-hw'), h = cfg.hw;
     if (cfg.blank) { el.innerHTML = '<p class="small" style="margin:0">Blanks are through-wired with the belly and tail loops in place, and ship without hooks or split rings.</p>'; return; }
-    el.innerHTML = `<div><span class="lab">Treble size (4X strong)</span><div class="seg" id="hookSeg"></div></div>
+    const rg = P.rig(cfg);
+    el.innerHTML = `<div><span class="lab">Hooks</span><div class="seg" id="rigSeg"></div></div>
+      <div><span class="lab">Hook size (4X strong)</span><div class="seg" id="hookSeg"></div></div>
       <div><span class="lab">Hook finish</span><div class="seg" id="hfSeg"></div></div>
-      <label class="tog"><input type="checkbox" id="tTail"> Tail treble</label>
+      <div><span class="lab">At the tail</span><div class="seg" id="tailSeg"></div></div>
       <div><span class="lab">Tail dressing</span><div class="seg" id="drSeg"></div></div>
       <label>Dressing color<input type="color" id="cDress" style="margin-top:6px"></label>
       <p class="small" style="margin:0">Every plug is through-wired nose to tail in .051 stainless with #3 swivel hook hangers and heavy split rings.</p>`;
     seg($('#hookSeg'), Object.keys(P.HOOKS).map(k => [k, k]), h.hook, k => { pushUndo(); h.hook = k; changed(); });
     seg($('#hfSeg'), [['tinned', 'Tinned'], ['black', 'Black nickel']], h.finish, k => { pushUndo(); h.finish = k; changed(); });
-    seg($('#drSeg'), [['none', 'None'], ['bucktail', 'Bucktail'], ['feather', 'Feather']], h.dress, k => { pushUndo(); h.dress = k; changed(); });
-    $('#tTail').checked = h.tail; $('#tTail').onchange = e => { pushUndo(); h.tail = e.target.checked; changed(); };
+    seg($('#rigSeg'), [['treble', 'Trebles'], ['single', 'Inline singles']], rg.single ? 'single' : 'treble', k => { pushUndo(); h.rig = k; changed(); });
+    seg($('#tailSeg'), [['hook', 'Hook'], ['flag', 'Flag, no hook'], ['none', 'Nothing']], rg.tail, k => { pushUndo(); h.tailRig = k; h.tail = k === 'hook'; if (k === 'flag' && h.dress === 'none') h.dress = 'bucktail'; renderHW(); changed(); });
+    seg($('#drSeg'), (rg.tail === 'flag' ? [] : [['none', 'None']]).concat([['bucktail', 'Bucktail'], ['feather', 'Feather']]), rg.dress === 'none' ? 'none' : rg.dress, k => { pushUndo(); h.dress = k; changed(); });
+    if (rg.tail === 'none') $('#drSeg').parentNode.style.display = 'none';
     $('#cDress').value = h.dressColor; $('#cDress').oninput = e => { h.dressColor = e.target.value; changed(); };
   }
 
@@ -293,7 +330,7 @@
       $('#predTitle').textContent = 'Predicted depth and swing by retrieve speed';
     } else {
       g.fillStyle = '#3d444b'; g.textAlign = 'center'; g.font = '15px Inter, sans-serif';
-      g.fillText(kind === 'walk' ? 'Topwater: action comes from the rod, not the reel.' : 'Topwater: pops on each rod snap, chugs on a steady pull.', pl + w / 2, pt + h / 2 - 8);
+      g.fillText(d.glide ? 'Glide bait: a wide S on a slow retrieve, a long side glide on each twitch.' : kind === 'walk' ? 'Topwater: action comes from the rod, not the reel.' : 'Topwater: pops on each rod snap, chugs on a steady pull.', pl + w / 2, pt + h / 2 - 8);
       g.fillText('Open the swim tank to see it work.', pl + w / 2, pt + h / 2 + 16);
       $('#predTitle').textContent = 'Predicted action';
     }
@@ -306,8 +343,8 @@
       [ref.tail.toFixed(1) + ' in', 'Tail swing each side'], [Math.round(ref.roll) + '°', 'Roll (flash)'],
       [range, 'Swims well between'], [d.buoy === 'Sinks' ? d.vTerm.toFixed(1) + ' ft/s' : d.buoy, d.buoy === 'Sinks' ? 'Sink rate' : 'At rest']
     ] : [
-      [d.buoy, 'At rest'], [Math.round(-d.restPitch * 57) + '°', 'Tail-down at rest'],
-      [kind === 'walk' ? Math.round(d.walk) + '°' : (d.cup * 25.4).toFixed(0) + ' mm', kind === 'walk' ? 'Walk swing' : 'Cup depth'], [fmtOz(cfg.wt), 'Casting weight']
+      [d.buoy, 'At rest'], d.glide ? [d.buoy === 'Sinks' ? d.vTerm.toFixed(1) + ' ft/s' : '0', 'Sink rate'] : [Math.round(-d.restPitch * 57) + '°', 'Tail-down at rest'],
+      [kind === 'walk' ? Math.round(d.walk) + '°' : (d.cup * 25.4).toFixed(0) + ' mm', d.glide ? 'Glide swing' : kind === 'walk' ? 'Walk swing' : 'Cup depth'], [fmtOz(cfg.wt), 'Casting weight']
     ];
     $('#predKV').innerHTML = items.map(([a, b]) => `<div><b>${esc(a)}</b><span>${esc(b)}</span></div>`).join('');
     $('#predNote').textContent = kind === 'sub' ? 'Model prediction for a steady retrieve in still water with about 60 ft of line out. Add current to the retrieve speed.' : '';
@@ -318,13 +355,14 @@
   const sw = {};
   function defaultStyle() {
     const k = P.T[cfg.tpl].swim.kind;
-    const s = k === 'walk' ? 'walk' : k === 'pop' ? 'pop' : 'steady';
+    const s = P.T[cfg.tpl].swim.glide ? 'steady' : k === 'walk' ? 'walk' : k === 'pop' ? 'pop' : 'steady';
     if (gl) P.R.pool.ctrl.style = s;
     renderStyleSeg();
   }
   function renderStyleSeg() {
     const k = P.T[cfg.tpl].swim.kind;
-    const items = k === 'sub' ? [['steady', 'Steady'], ['stopgo', 'Stop and go'], ['twitch', 'Twitch'], ['drift', 'Swing in current']] : [[k === 'walk' ? 'walk' : 'pop', k === 'walk' ? 'Walk the dog' : 'Pop'], ['steady', 'Steady'], ['stopgo', 'Stop and go']];
+    const gd = P.T[cfg.tpl].swim.glide;
+    const items = k === 'sub' ? [['steady', 'Steady'], ['stopgo', 'Stop and go'], ['twitch', 'Twitch'], ['drift', 'Swing in current']] : gd ? [['steady', 'Slow and steady'], ['walk', 'Twitch and glide'], ['stopgo', 'Stop and go']] : [[k === 'walk' ? 'walk' : 'pop', k === 'walk' ? 'Walk the dog' : 'Pop'], ['steady', 'Steady'], ['stopgo', 'Stop and go']];
     const cur = gl ? P.R.pool.ctrl.style : 'steady';
     seg($('#styleSeg'), items, items.some(i => i[0] === cur) ? cur : items[0][0], s => { P.R.pool.ctrl.style = s; if (s === 'drift' && P.R.pool.ctrl.current < .5) { P.R.pool.ctrl.current = 1.6; sw.cur.set(1.6); } });
   }
@@ -409,9 +447,10 @@
     cupped: { spot: { bay: 1, beach: .5 }, current: { hard: -1 }, surf: { small: 2, flat: .5, huge: -1 }, light: { day: 2, low: 1.5, night: -2 }, depth: { top: 3, deep: -2 }, bait: { mullet: 2, bunker: 1 }, clarity: { stained: 1, dirty: 1.5 } },
     needle2: { spot: { beach: 1.5, deep: 3, inlet: 1 }, current: { moderate: 1, hard: 1.5 }, surf: { big: 1, huge: .5 }, light: { night: 2, low: 1 }, depth: { deep: 3.5, mid: .5, top: -2 }, bait: { sandeel: 4, silverside: 1 }, clarity: { clear: .5 } },
     needle3: { spot: { bay: 2, beach: 1.5 }, current: { slack: 1.5, hard: -1 }, surf: { flat: 2, small: 1.5, huge: -2 }, light: { night: 2.5, low: 1 }, depth: { top: 2.5, deep: -2 }, bait: { sandeel: 3, silverside: 1.5 }, clarity: { clear: .5 } },
+    glide: { spot: { bay: 2, open: 2.5, rocks: .5 }, current: { slack: 2, moderate: .5, hard: -2 }, surf: { flat: 2, small: 1, big: -1.5, huge: -2.5 }, light: { day: 1.5, low: 1.5 }, depth: { mid: 2.5, top: .5 }, bait: { bunker: 2, mullet: 2, herring: 1.5, mackerel: 1 }, clarity: { clear: 1.5, dirty: -1 } },
     needle: { spot: { beach: 2, deep: 2.5, rocks: .5 }, current: { moderate: 1, hard: .5 }, surf: { small: .5, huge: -1 }, light: { night: 2, low: 1 }, depth: { deep: 3, mid: 1, top: -1 }, bait: { sandeel: 4, silverside: 1.5 }, clarity: { clear: .5 } }
   };
-  const FROM = { boat: { pencil: 1, cupped: 1, minnow: 1, metallip: .5 }, kayak: { minnow: 1.5, needle: 1, pencil: .5, bottle: -.5 } };
+  const FROM = { boat: { pencil: 1, cupped: 1, minnow: 1, metallip: .5, glide: 1.5 }, kayak: { minnow: 1.5, needle: 1, pencil: .5, bottle: -.5, glide: 1 }, shore: { glide: -.5 } };
   const WHY = {
     spot: { inlet: 'built for moving water around inlets and rips', rocks: 'handles boulder fields and white water', bay: 'quiet enough for calm bays and flats', beach: 'casts well along open beaches', deep: 'gets down where deep fish hold' },
     current: { hard: 'holds in hard current', slack: 'still swims with no current to help', moderate: 'comes alive in moderate current' },
@@ -465,7 +504,7 @@
         const best = sw.length ? sw[Math.floor(sw.length * .35)].u : 1.2;
         reel = Math.max(0, best - cur);
       }
-      const retrieve = T.swim.kind === 'walk' ? 'Sweep the rod every second or so and take up slack; let it walk.' : T.swim.kind === 'pop' ? 'Sharp pop, pause, pop. Slow down in calm water.' :
+      const retrieve = T.swim.glide ? 'Count it down, then reel slowly so it swings side to side. Twitch and pause to make it glide.' : T.swim.kind === 'walk' ? 'Sweep the rod every second or so and take up slack; let it walk.' : T.swim.kind === 'pop' ? 'Sharp pop, pause, pop. Slow down in calm water.' :
         reel < .25 ? 'Barely turn the handle. Let the current swing it across.' : `About ${reel.toFixed(1)} ft/s (${(reel / 2.6).toFixed(1)} cranks a second)${cur ? ' with the current doing the rest' : ''}.`;
       return { ...sc, cfg: c, notes, reel, cur, retrieve };
     });
@@ -504,13 +543,17 @@
   function price() {
     const T = P.T[cfg.tpl], p = cfg.paint, tier = P.paintTier(cfg);
     const items = cfg.blank ? [[T.name + ' blank, sealed, wired and primed', P.blankPrice(T)]] : [[T.name + ', wired, rigged and clear coated', T.price]];
-    if (cfg.blank) { const sub = items[0][1] * qty, disc = qty >= 3 ? Math.round(sub * .1) : 0; return { items, each: items[0][1], sub, disc, total: sub - disc }; }
+    const ws = P.wsys(cfg), rg = P.rig(cfg);
+    if (T.joint === 'opt' && cfg.joint) items.push(['Jointed body', P.JOINT_ADD]);
+    if (P.WSYS[ws].add) items.push([P.WSYS[ws].name, P.WSYS[ws].add]);
+    if (P.hasRelief(cfg)) items.push(['Molded detail', P.RELIEF_ADD]);
+    if (cfg.blank) { const each = items.reduce((s, i) => s + i[1], 0), sub = each * qty, disc = qty >= 3 ? Math.round(sub * .1) : 0; return { items, each, sub, disc, total: sub - disc }; }
     if (tier.add) items.push([tier.name, tier.add]);
     if (p.finish === 'pearl' || p.finish === 'flake') items.push([P.FINISHES[p.finish] + ' finish', 5]);
     if (cfg.eye.style === '3d') items.push(['3D domed eyes', 2]);
-    if (cfg.hw.dress === 'bucktail') items.push(['Bucktail tail', 6]);
-    if (cfg.hw.dress === 'feather') items.push(['Feather tail', 4]);
-    if (cfg.hw.finish === 'black') items.push(['Black nickel trebles', 3]);
+    if (rg.dress === 'bucktail') items.push(['Bucktail tail', 6]);
+    if (rg.dress === 'feather') items.push(['Feather tail', 4]);
+    if (cfg.hw.finish === 'black') items.push(['Black nickel hooks', 3]);
     const each = items.reduce((s, i) => s + i[1], 0);
     const sub = each * qty, disc = qty >= 3 ? Math.round(sub * .1) : 0;
     return { items, each, sub, disc, total: sub - disc };
@@ -520,19 +563,24 @@
     return [['Shape', T.name], ['Length', fmtIn(cfg.len)], ['Body diameter', fmtIn(d.dm.D)], ['Finished weight', fmtOz(cfg.wt) + ' (' + Math.round(cfg.wt * 28.35) + ' g)'],
       [T.angle.label, T.angle.unit === 'in' ? cfg.angle.toFixed(2) + ' in' : (+cfg.angle).toFixed(T.angle.step < 1 ? 1 : 0) + T.angle.unit],
       ['In salt water', d.buoy === 'Sinks' ? 'Sinks about ' + d.vTerm.toFixed(1) + ' ft/s' : d.buoy],
+      ...(P.jointed(cfg) ? [['Body', 'Jointed, two sections on a stainless hinge']] : []),
+      ['Inside', P.WSYS[P.wsys(cfg)].name], ...(P.hasRelief(cfg) ? [['Molded detail', (r => [r.gill && 'gill plates', r.scale && 'scales', r.fin && 'fin rays'].filter(Boolean).join(', '))(P.relief(cfg))]] : []),
       ['Projected cast', (c => c.lo + ' to ' + c.hi + ' yd surf rod, ')(P.phys.cast(cfg)) + (c => c.lo + ' to ' + c.hi + ' yd boat rod')(P.phys.cast(cfg, P.phys.BOAT))],
       ...(cfg.blank ? [['Finish', 'Unpainted blank, primed white, no eyes or hooks']] : [['Paint', (P.BAITS[cfg.paint.bait] ? P.BAITS[cfg.paint.bait].name : 'Custom') + ', ' + P.PATTERNS[cfg.paint.pattern].toLowerCase() + ', ' + P.FINISHES[cfg.paint.finish].toLowerCase()],
       ['Eyes', cfg.eye.style === 'none' ? 'None' : cfg.eye.size + ' mm ' + (cfg.eye.style === '3d' ? '3D' : 'painted')],
-      ['Hooks', (T.hangers.length + (cfg.hw.tail ? 1 : 0)) + ' × ' + cfg.hw.hook + ' 4X trebles, ' + (cfg.hw.finish === 'black' ? 'black nickel' : 'tinned') + (cfg.hw.dress !== 'none' ? ', ' + cfg.hw.dress + ' tail' : '')]])];
+      ['Hooks', (rg => rg.n + ' × ' + cfg.hw.hook + ' 4X ' + rg.word + ', ' + (cfg.hw.finish === 'black' ? 'black nickel' : 'tinned') + (rg.dress !== 'none' ? ', ' + rg.dress + (rg.tail === 'flag' ? ' tail flag with no hook' : ' tail') : ''))(P.rig(cfg))]])];
   }
   function renderOrder() {
     if (gl) { try { $('#snap').src = P.R.studio.snapshot(1280, 720); } catch (e) { } }
     $('#pName').value = cfg.name || '';
     $('#specT').innerHTML = specRows().map(([a, b]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join('') +
       (cfg.blank ? '' : `<tr><td>Colors</td><td><span class="dots">${['back', 'side', 'belly', 'pat'].map(k => `<i style="background:${esc(cfg.paint[k])}"></i>`).join('')}</span></td></tr>`);
-    const m = metrics(cfg), T = P.T[cfg.tpl], nh = T.hangers.length + (cfg.hw.tail ? 1 : 0);
+    const m = metrics(cfg), T = P.T[cfg.tpl], rg = P.rig(cfg), nh = rg.n;
     const inc = cfg.blank ? ['Printed ASA body, sealed and primed white', 'Through-wired in .051 stainless with belly and tail loops', 'Ballast set for ' + fmtOz(cfg.wt), 'No paint, eyes, hooks or clear coat']
-      : ['Printed ASA body, through-wired in .051 stainless', 'Ballast set so it finishes at ' + fmtOz(cfg.wt), P.paintTier(cfg).name + ' under two coats of epoxy', (cfg.eye.style === 'none' ? 'No eyes' : cfg.eye.size + ' mm ' + (cfg.eye.style === '3d' ? '3D' : 'painted') + ' eyes'), nh + ' × ' + cfg.hw.hook + ' 4X trebles on split rings' + (cfg.hw.dress !== 'none' && cfg.hw.tail ? ', ' + cfg.hw.dress + ' tail' : '')];
+      : ['Printed ASA body, through-wired in .051 stainless', 'Ballast set so it finishes at ' + fmtOz(cfg.wt), P.paintTier(cfg).name + ' under two coats of epoxy', (cfg.eye.style === 'none' ? 'No eyes' : cfg.eye.size + ' mm ' + (cfg.eye.style === '3d' ? '3D' : 'painted') + ' eyes'), nh + ' × ' + cfg.hw.hook + ' 4X ' + rg.word + ' on split rings' + (rg.dress !== 'none' ? ', ' + rg.dress + (rg.tail === 'flag' ? ' tail flag' : ' tail') : '')];
+    if (P.jointed(cfg)) inc.splice(1, 0, 'Two body sections joined by a stainless hinge');
+    if (P.wsys(cfg) !== 'fixed') inc.splice(2, 0, P.wsys(cfg) === 'rattle' ? 'Loose steel ball rattle in a sealed chamber' : 'Sliding steel weight for longer casts');
+    if (P.hasRelief(cfg)) inc.splice(1, 0, 'Molded-in detail: ' + (r => [r.gill && 'gill plates', r.scale && 'scales', r.fin && 'fin rays'].filter(Boolean).join(', '))(P.relief(cfg)));
     $('#getT').innerHTML = `<p style="margin:0">${describe(cfg, m).map(esc).join(' ')}</p><ul>${inc.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
     renderPrice(); renderBox();
   }
@@ -550,8 +598,9 @@
   function renderBuild() {
     const b = P.phys.buildSheet(cfg);
     const rows = [['Body volume', b.volCc.toFixed(1) + ' cm³'], ['Target finished mass', Math.round(b.target) + ' g'],
-      ['Shell, 1.6 mm ASA walls', Math.round(b.shell) + ' g'], ['Core at 15% gyroid infill', Math.round(b.core) + ' g'], ['Wire, hangers, rings, hooks' + (P.T[cfg.tpl].lip ? ', lip' : ''), Math.round(b.hw) + ' g'], ['Paint and epoxy', Math.round(b.epoxy) + ' g'],
-      ['Ballast to add', b.ballast > 0 ? Math.round(b.ballast) + ' g lead shot in epoxy' : 'None; print 1.2 mm walls, 8% infill'],
+      [b.light ? 'Shell, 1.2 mm ASA walls' : 'Shell, 1.6 mm ASA walls', Math.round(b.shell) + ' g'], [b.light ? 'Core at 8% gyroid infill' : 'Core at 15% gyroid infill', Math.round(b.core) + ' g'], ['Wire, hangers, rings, hooks' + (P.T[cfg.tpl].lip ? ', lip' : ''), Math.round(b.hw) + ' g'], ['Paint and epoxy', Math.round(b.epoxy) + ' g'],
+      ['Ballast to add', b.ballast > 0 ? Math.round(b.ballast) + (b.wsys === 'fixed' ? ' g lead shot in epoxy' : b.wsys === 'rattle' ? ' g of loose steel balls, chamber left dry and capped' : ' g steel ball or slug, free to slide in the track') : 'None: this build is too light to carry ballast' + (b.wsys !== 'fixed' ? ', so the ' + (b.wsys === 'rattle' ? 'rattle' : 'sliding weight') + ' cannot be fitted. Ask the buyer to add weight' : '')],
+      ...(b.joint ? [['Joint', 'Cut at ' + (b.joint * b.d.dm.L * 25.4).toFixed(0) + ' mm from nose; wire each section with a loop at the cut and link the loops']] : []),
       ['Ballast chamber', b.chamber ? `${(b.chamber.r * 2 * 25.4).toFixed(1)} mm bore, ${((b.chamber.x0) * 25.4).toFixed(0)}–${((b.chamber.x1) * 25.4).toFixed(0)} mm from nose` : '—'],
       ['Belly hanger holes', b.hangers.map(x => (x * 25.4).toFixed(0) + ' mm').join(', ') + ' from nose'], ['Through-wire', '.051 stainless, cut ' + b.wire.toFixed(1) + ' in']];
     $('#buildT').innerHTML = rows.map(([a, v]) => `<tr><td>${esc(a)}</td><td>${esc(v)}</td></tr>`).join('');
@@ -566,14 +615,16 @@
     const b = P.phys.buildSheet(cfg);
     const name = (cfg.name || P.T[cfg.tpl].name).replace(/[^a-z0-9]+/gi, '-').toLowerCase().replace(/^-|-$/g, '') || 'plug';
     let buf;
-    if (half) {
-      const s = P.geo.solid(cfg, { segs: 128, half: true, chamber: b.chamber });
+    const rel = P.hasRelief(cfg), segs = rel ? 192 : 128, L = cfg.len;
+    const ranges = b.joint ? [[0, b.joint * L - .04], [b.joint * L + .04, L]] : [null];
+    const parts = [];
+    for (const range of ranges) {
+      const s = P.geo.solid(cfg, { segs, half, chamber: b.chamber, relief: rel, range });
       const gap = (s.dm.R * s.dm.hS * 2 * 25.4) + 12;
-      buf = P.geo.stl([{ tris: s.tris }, { tris: s.tris, mirrorY: true, ty: gap }]);
-    } else {
-      const s = P.geo.solid(cfg, { segs: 128, chamber: b.chamber });
-      buf = P.geo.stl([{ tris: s.tris }]);
+      parts.push({ tris: s.tris });
+      if (half) parts.push({ tris: s.tris, mirrorY: true, ty: gap });
     }
+    buf = P.geo.stl(parts);
     const fn = `${name}-${cfg.len}in-${half ? 'halves' : 'body'}.stl`;
     return saveFile(fn, new Blob([buf], { type: 'model/stl' }), $('#stlMsg'));
   }
@@ -608,7 +659,7 @@
       } catch (e) { prev.style.display = 'none'; $('#decMsg').textContent = 'Could not draw the decal sheet in this browser.'; }
     }
     const b = P.phys.buildSheet(cfg);
-    const steps = ['Print the clamshell halves in white ASA, flat side down.', 'Lay the .051 wire in the groove with the belly swivels, ' + (b.ballast > 0 ? 'fill the ballast chamber with ' + Math.round(b.ballast) + ' g of shot in epoxy, ' : '') + 'and glue the halves.', 'Sand the seam, seal, and prime white.'];
+    const steps = ['Print the clamshell halves in white ASA, flat side down.' + (b.joint ? ' The file holds both body sections.' : ''), 'Lay the .051 wire in the groove with the belly swivels, ' + (b.joint ? 'one wire per section with a loop at the cut and the two loops linked, ' : '') + (b.ballast > 0 ? (b.wsys === 'fixed' ? 'fill the ballast chamber with ' + Math.round(b.ballast) + ' g of shot in epoxy, ' : b.wsys === 'rattle' ? 'drop ' + Math.round(b.ballast) + ' g of loose steel balls in the chamber and keep glue out of it, ' : 'drop the ' + Math.round(b.ballast) + ' g steel weight in its track and keep glue out of it, ') : '') + 'and glue the halves.', 'Sand the seam, seal, and prime white.' + (P.hasRelief(cfg) ? ' Go light on primer so the molded detail stays crisp.' : '')];
     if (!cfg.blank) steps.push(tier.key === 'solid' ? 'Spray the back and belly colors.' : 'Spray any solid base color, silver or pearl, then apply the left and right decals and let them dry overnight.', 'Set the eyes on the printed rings, then two coats of epoxy on the turner.', 'Fit split rings, hooks and any tail dressing. Float test before it ships.');
     else steps.push('Float test, then bag it with a note that the buyer needs to seal over their own paint.');
     $('#mSteps').innerHTML = steps.map(x => `<li>${esc(x)}</li>`).join('');
@@ -671,7 +722,7 @@
     if (!gl) return;
     const keep = JSON.stringify(cfg);
     const S = P.R.studio;
-    const baits = { darter: 'yellowwhite', bottle: 'bunker', metallip: 'blurple', minnow: 'silverside', pencil: 'mackerel', cupped: 'parrot', needle: 'sandeel', darter2: 'yellow', bottle2: 'bluewhite', needle2: 'black', needle3: 'bone', stubby: 'olivewhite', slant: 'herring', walker: 'bone', flared: 'redhead' };
+    const baits = { darter: 'yellowwhite', bottle: 'bunker', metallip: 'blurple', minnow: 'silverside', pencil: 'mackerel', cupped: 'parrot', needle: 'sandeel', darter2: 'yellow', bottle2: 'bluewhite', needle2: 'black', needle3: 'bone', stubby: 'olivewhite', slant: 'herring', walker: 'bone', flared: 'redhead', glide: 'bunker' };
     let i = 0;
     const next = () => {
       if (i >= P.ORDER.length) { try { $('#swimBanner').src = P.R.pool.snapshot(1400, 620, P.defaultCfg('darter', 'bunker')); } catch (e) { } P.R.pool.setModel(cfg); defaultStyle(); P.R.pool.resetCam(); S.setModel(JSON.parse(keep)); return; }

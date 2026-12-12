@@ -139,13 +139,60 @@
     return g;
   };
 
+  // Molded detail: depth change of the outer skin in inches (negative = groove) at station x and angle th (0 = back).
+  const sms = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  G.gillU = (cfg, dm) => Math.min(.32, cfg.eye.pos + Math.max(.05, .55 * dm.R / dm.L * 2));
+  G.reliefDepth = function (cfg, dm, x, th) {
+    const R = cfg.relief; if (!R) return 0;
+    const L = dm.L, u = x / L, e = Math.cos(th), mm = 1 / 25.4, gu = G.gillU(cfg, dm);
+    const r = dm.rAt(x), arc = Math.acos(clamp(e, -1, 1)) * r;
+    let d = 0;
+    if (R.gill && Math.abs(e) < .62) {
+      const xg = (gu - .018 * Math.cos(e / .62 * Math.PI / 2)) * L, t = Math.abs(x - xg) / .024;
+      if (t < 1) d -= .45 * mm * (1 - t * t) * (1 - sms(.5, .62, Math.abs(e)));
+    }
+    if (R.scale && u > gu + .03 && u < .9 && e > -.45) {
+      const s = .15, rowH = s * .55, row = Math.floor(arc / rowH);
+      const fx = (((x / s + (row % 2) * .5) % 1) + 1) % 1, fy = (arc / rowH) % 1;
+      const gx = 1 - sms(0, .3, Math.min(fx, 1 - fx) * 2), gy = 1 - sms(0, .35, Math.min(fy, 1 - fy) * 2);
+      d -= .3 * mm * Math.max(gx, gy * .6) * sms(gu + .03, gu + .07, u) * (1 - sms(.84, .9, u)) * sms(-.45, -.25, e);
+    }
+    if (R.fin) {
+      const ox = (gu + .025) * L, oa = Math.acos(-.3) * dm.rAt(ox), dx = x - ox, da = arc - oa;
+      const rr = Math.hypot(dx, da), an = Math.atan2(da, dx);
+      if (dx > 0 && rr > .04 && rr < .15 * L && Math.abs(an) < .5) {
+        const f = Math.abs(((an / .2) % 1 + 1.5) % 1 - .5) * 2;
+        d -= .35 * mm * (1 - sms(0, .45, f)) * (1 - sms(.11 * L, .15 * L, rr));
+      }
+    }
+    return d;
+  };
+
   // Closed printable solid as triangle soup (original coords, inches).
   // opt: {segs, half: bool, chamber: {x0,x1,r}}
   G.solid = function (cfg, opt) {
     opt = opt || {};
     const segs = opt.segs || 96, dm = G.dims(cfg);
-    const prof = dm.pts.map(p => ({ x: p.x, r: p.r, inner: false }));
-    const ch = opt.chamber;
+    let prof = dm.pts.map(p => ({ x: p.x, r: p.r, inner: false }));
+    const rel = opt.relief && P.hasRelief(cfg);
+    if (rel) { // molded detail needs stations about every 0.6 mm
+      const dense = [];
+      prof.forEach((p, i) => {
+        dense.push(p); const q = prof[i + 1]; if (!q) return;
+        const n = Math.floor((q.x - p.x) / .024);
+        for (let k = 1; k <= n; k++) dense.push({ x: p.x + (q.x - p.x) * k / (n + 1), r: p.r + (q.r - p.r) * k / (n + 1), inner: false });
+      });
+      prof = dense;
+    }
+    if (opt.range) { // one section of a jointed body, closed with flat faces at the cuts
+      const [xa, xb] = opt.range, mid = prof.filter(p => (xa <= 0 || p.x > xa + 1e-4) && (xb >= dm.L || p.x < xb - 1e-4));
+      prof = [];
+      if (xa > 0) prof.push({ x: xa, r: RC, inner: false, cut: true }, { x: xa, r: dm.rAt(xa), inner: false, cut: true });
+      prof.push(...mid);
+      if (xb < dm.L) prof.push({ x: xb, r: dm.rAt(xb), inner: false, cut: true }, { x: xb, r: RC, inner: false, cut: true });
+    }
+    let ch = opt.chamber;
+    if (ch && opt.range && (ch.x0 < opt.range[0] + .05 || ch.x1 > opt.range[1] - .05)) ch = null;
     const innerPts = [];
     if (ch) {
       innerPts.push({ x: ch.x1, r: RC, inner: true }, { x: ch.x1 - .02, r: ch.r, inner: true }, { x: ch.x0 + .02, r: ch.r, inner: true }, { x: ch.x0, r: RC, inner: true });
@@ -157,7 +204,11 @@
     const ring = [];
     for (let i = 0; i < m; i++) {
       const row = [];
-      for (let j = 0; j <= sN; j++) row.push(!half && j === sN ? row[0] : ringPoint(cfg, dm, loop[i], j / sN * thMax, loop[i].inner).map(v => Math.abs(v) < 1e-9 ? 0 : v));
+      for (let j = 0; j <= sN; j++) {
+        const th = j / sN * thMax; let p = loop[i];
+        if (rel && !p.inner && !p.cut && p.r > RC + .1) p = { x: p.x, r: p.r + G.reliefDepth(cfg, dm, p.x, th) };
+        row.push(!half && j === sN ? row[0] : ringPoint(cfg, dm, p, th, loop[i].inner).map(v => Math.abs(v) < 1e-9 ? 0 : v));
+      }
       ring.push(row);
     }
     const tris = [];
