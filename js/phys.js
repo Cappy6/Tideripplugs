@@ -1,9 +1,16 @@
-/* Physics-lite swim model. Real forces (buoyancy from the actual body volume, drag, lip/face dive force,
-   line pull) set depth and attitude; the side-to-side action is a self-excited (Van der Pol) oscillator whose
-   frequency follows a Strouhal-style law (f ~ St * U / width) and whose amplitude, roll and blowout speed are
-   tuned per template from builder rules of thumb. It is a plausible predictive model, not CFD. */
+/* Swim model.
+   Vertical: buoyancy from the real body volume, weight, lip/face dive force, line lift and drag.
+   Side to side: the plug is a rigid body towed from its line tie. Its mass, centre of gravity and yaw inertia come
+   from the shell, ballast, hooks and lip; the water it has to move with it (added mass) comes from slender-body
+   theory on the actual profile. Moments acting on it: line pull at the tie (restoring), drag of the lip and of the
+   hooks and dressing, the slender-body (Munk) moment and tail shedding term, and crossflow drag on every section.
+   The wobble is excited by vortex shedding off the lip or face, modelled with a wake oscillator (Facchinetti,
+   de Langre and Biolley 2004) at the Strouhal frequency St*U/width and coupled to the body's yaw acceleration.
+   Roll comes from that side force acting below the roll axis against the righting moment of the hooks.
+   One shedding strength per shape (swim.cl) and the low-speed and blowout limits are calibrated, not derived. */
 (function (P) {
   const F = P.phys = {};
+  F.KS = .15; F.AC = 4;
   const RHO = 1025, G = 9.81, FT = .3048, IN = .0254, OZ = .02835;
   const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   const cl = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -18,8 +25,8 @@
     const T = P.T[cfg.tpl], dm = P.geo.dims(cfg), bal = cfg.ballast || 0, lip = cfg.lipS || 1;
     const m = cfg.wt * OZ;
     const Af = Math.PI * dm.R * dm.R * dm.hS * dm.wS * IN * IN;
-    let cd = FLY[cfg.tpl] * (1 - .1 * bal);
-    if (cfg.tpl === 'pencil') cd *= 1.25 - .5 * cfg.angle / 100;      // more tail weight, cleaner flight
+    let cd = FLY[P.base(cfg.tpl)] * (1 - .1 * bal);
+    if (P.base(cfg.tpl) === 'pencil') cd *= 1.25 - .5 * cfg.angle / 100;      // more tail weight, cleaner flight
     let CdA = cd * Af;
     if (T.lip) CdA += .9 * T.lip.w * T.lip.l * lip * lip * IN * IN * (T.lip.type === 'metal' ? 1 : .6);
     if (!cfg.blank && cfg.hw.dress !== 'none' && cfg.hw.tail) CdA += (cfg.hw.dress === 'bucktail' ? .1 : .06) * Af;
@@ -43,6 +50,7 @@
     const aF = T.feat === 'cup' ? cfg.angle / T.angle.def : cfg.angle / T.angle.def;
     const Lr = L / T.len[1], Wr = W / P.defWt(T, L, cfg.girth), Dr = cfg.girth, lip = cfg.lipS || 1;
     const bal = cfg.ballast || 0; // -1 nose .. +1 tail
+    const k0 = S.kind;
     const d = { T, S, dm, vol: vg.vol, area: vg.area, disp, net, W, L, R: dm.R, kind: S.kind };
     // geometric areas (m^2)
     d.m = W * OZ; d.V = vg.vol * 1.6387e-5;
@@ -55,27 +63,71 @@
     // dive: Kd = effective dive coefficient x area (in^2), Dmax = depth where the dive force is used up (line angle)
     let Kd = S.dive || 0, Dm = S.dmax || 0;
     const ar = cfg.angle * Math.PI / 180, a0 = T.angle.def * Math.PI / 180;
-    if (cfg.tpl === 'darter') { Kd *= Math.pow(aF, .7) * (1 + .15 * -bal); Dm *= Math.pow(aF, .6); }
-    else if (cfg.tpl === 'bottle') { Kd *= Math.pow(1 / aF, .6); Dm *= Math.pow(aF, -.8); }
-    else if (cfg.tpl === 'metallip') { Dm *= Math.pow((1.02 - Math.sin(ar)) / (1.02 - Math.sin(a0)), .7); Kd *= Math.pow(lip, 2); }
-    else if (cfg.tpl === 'minnow') { const r = Math.cos(ar) / Math.cos(a0); Dm *= Math.pow(r, 3) * Math.pow(lip, .8); Kd *= Math.pow(lip, 2) * r; }
+    if (P.base(cfg.tpl) === 'darter') { Kd *= Math.pow(aF, .7) * (1 + .15 * -bal); Dm *= Math.pow(aF, .6); }
+    else if (P.base(cfg.tpl) === 'bottle') { Kd *= Math.pow(1 / aF, .6); Dm *= Math.pow(aF, -.8); }
+    else if (P.base(cfg.tpl) === 'metallip') { Dm *= Math.pow((1.02 - Math.sin(ar)) / (1.02 - Math.sin(a0)), .7); Kd *= Math.pow(lip, 2); }
+    else if (P.base(cfg.tpl) === 'minnow') { const r = Math.cos(ar) / Math.cos(a0); Dm *= Math.pow(r, 3) * Math.pow(lip, .8); Kd *= Math.pow(lip, 2) * r; }
     d.Kd = Kd * IN * IN * Math.pow(Lr, 1.2); d.Dmax = Dm * Math.pow(Lr, .5);
     d.CdLip = T.lip ? 1.0 * Math.pow(Math.sin(cfg.angle * Math.PI / 180), 2) + .1 : .5;
+    // ---- rigid body for the side-to-side action (SI, x measured forward from the centre of gravity) ----
+    {
+      const pts = dm.pts, Lm = L * IN, hk = (P.HOOKS[cfg.hw.hook] || 1.3);
+      const blank = !!cfg.blank;
+      const mHook = blank ? 0 : (hk * 2.2 + .6) * 1e-3, mLip = T.lip ? T.lip.w * T.lip.l * lip * lip * 2.2e-3 : 0;
+      const hookX = T.hangers.map(t => t * Lm).concat(cfg.hw.tail ? [Lm + .01] : []);
+      const mHw = .0035 + hookX.length * mHook + mLip;
+      const ballPos = (P.base(cfg.tpl) === 'pencil' ? .72 : P.base(cfg.tpl) === 'needle' ? .78 : .5 + .14 * bal) * Lm;
+      // shell and core follow the section area; whatever weight is left is the ballast slug
+      const seg = [];
+      let vSum = 0;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const x0 = pts[i].x * IN, x1 = pts[i + 1].x * IN, r = (pts[i].r + pts[i + 1].r) / 2 * IN, dx = x1 - x0;
+        if (dx <= 0) continue;
+        seg.push({ x: (x0 + x1) / 2, r, dx }); vSum += r * r * dx;
+      }
+      const areaM2 = vg.area * IN * IN, volM3 = d.V;
+      const mShell = Math.min(d.m * .8, areaM2 * .0016 * 1070 + (volM3 - areaM2 * .0016) * 1070 * .15 + areaM2 * .3);
+      const mBall = Math.max(0, d.m - mHw - mShell), mBody = d.m - mHw - mBall;
+      let mx = mBall * ballPos + mLip * 0, Iz0 = 0;
+      for (const sg of seg) mx += mBody * sg.r * sg.r * sg.dx / vSum * sg.x;
+      for (const hx of hookX) mx += mHook * hx;
+      const xcg = mx / d.m;                              // from the nose
+      for (const sg of seg) Iz0 += mBody * sg.r * sg.r * sg.dx / vSum * (sg.x - xcg) ** 2;
+      Iz0 += mBall * (ballPos - xcg) ** 2 + mLip * xcg * xcg;
+      for (const hx of hookX) Iz0 += mHook * (hx - xcg) ** 2;
+      // strips: x forward from CG, w = side-on width, ma = added mass per metre for sideways motion
+      const strips = seg.map(sg => ({ x: xcg - sg.x, w: 2 * sg.r * dm.hS, ma: RHO * Math.PI * (sg.r * dm.hS) ** 2, dx: sg.dx }));
+      let mA = 0, IA = 0;
+      for (const st of strips) { mA += st.ma * st.dx; IA += st.ma * st.dx * st.x * st.x; }
+      const rN = pts[0].r * IN * dm.hS, rT = pts[pts.length - 1].r * IN * dm.hS;
+      // hooks and tail dressing: drag areas (m^2) and where they sit
+      const hooks = blank ? [] : hookX.map((hx, i) => ({ x: xcg - hx, cda: 1.1e-4 * hk * hk * (cfg.hw.tail && i === hookX.length - 1 && cfg.hw.dress !== 'none' ? (cfg.hw.dress === 'bucktail' ? 3.2 : 2.2) : 1) }));
+      // lip or face: width that sets the shedding frequency, and how far below the roll axis its force acts
+      let wS = 2 * dm.r0 * IN * dm.wS, zl = .35 * dm.r0 * IN * dm.hS;
+      if (T.lip) { wS = T.lip.w * lip * Math.pow(Lr, .7) * IN; zl = (dm.r0 * dm.hS + .5 * T.lip.l * lip * Math.sin(ar)) * IN; }
+      if (!T.lip && !T.feat) { wS = 2 * dm.R * IN * dm.wS; zl = 0; }
+      // righting arm: hooks and rings hang below the centreline
+      const zg = (hookX.length * mHook * (dm.R * dm.hS * IN + .03) + mLip * zl) / d.m + .0006;
+      const Ix = .5 * d.m * (dm.R * IN) ** 2 * (dm.hS * dm.hS + dm.wS * dm.wS) / 2 + hookX.length * mHook * (dm.R * IN + .03) ** 2 + RHO * d.V * (dm.R * IN) ** 2 * .08;
+      d.rb = { xcg, a: xcg, Iz: Iz0 + IA, My: d.m + mA, Iz0, IA, mA, strips, hooks, rN, rT, xN: xcg, xT: xcg - Lm, maN: RHO * Math.PI * rN * rN, maT: RHO * Math.PI * rT * rT,
+        wS, zl, zg, Ix, mBall, cl: (S.cl || 0) * (T.lip ? Math.sin(ar) / Math.sin(a0) : (T.feat === 'slot' || T.feat === 'scoop') ? Math.pow(P.base(cfg.tpl) === 'bottle' ? 1 / aF : aF, .8) : 1), St: S.St || .16, line: 18 };
+      d.pivot = xcg / Lm;
+    }
     // action constants
-    const angEff = cfg.tpl === 'needle' ? Math.pow(T.angle.def / cfg.angle, .4) : cfg.tpl === 'metallip' ? Math.pow(aF, 1.4) : aF;
+    const angEff = P.base(cfg.tpl) === 'needle' ? Math.pow(T.angle.def / cfg.angle, .4) : P.base(cfg.tpl) === 'metallip' ? Math.pow(aF, 1.4) : aF;
     d.fK = S.fK ? S.fK * Math.pow(angEff, -.35) * Math.pow(Lr, -.7) * Math.pow(Wr, -.2) * Math.pow(Dr, -.25) * Math.pow(lip, -.3) : 0;
     d.amp = S.amp ? S.amp * Math.pow(angEff, .85) * Math.pow(Lr, -.12) * Math.pow(lip, .5) * Math.pow(Wr, -.12) * (1 + .12 * bal) : 0;
     d.ub = S.ub ? S.ub * Math.pow(angEff, -.9) * Math.pow(Wr, .55) * Math.pow(lip, -.4) * (1 - .12 * bal) : 9;
     d.umin = S.umin ? S.umin * Math.pow(angEff, -.25) * Math.pow(Wr, .2) : 0;
-    d.roll = S.roll * Math.pow(Wr, -.7) * Math.pow(Dr, .3) * Math.pow(lip, .3);
-    d.mu = S.mu || 1; d.lat = S.lat || 1; d.wander = S.wander || 0; d.pivot = S.pivot || .3;
+    d.roll = S.roll * Math.pow(Wr, -.7) * Math.pow(Dr, .3) * Math.pow(lip, .3); d.rollK = S.rollK || 1;
+    d.mu = S.mu || 1; d.lat = S.lat || 1; d.wander = S.wander || 0; if (k0 !== 'sub') d.pivot = S.pivot || .3;
     // topwater
-    const tw = cfg.tpl === 'pencil' ? cfg.angle / 100 : .5;
+    const tw = P.base(cfg.tpl) === 'pencil' ? cfg.angle / 100 : .5;
     d.walk = S.walk ? S.walk * Math.pow(Lr, .3) * (.6 + tw * .7) * Math.pow(Wr, .15) * (1 + .1 * bal) : 0;
-    d.cup = cfg.tpl === 'cupped' ? cfg.angle : 0;
+    d.cup = P.base(cfg.tpl) === 'cupped' ? cfg.angle : 0;
     // rest attitude (pitch, + = nose down). Tail weighting stands plugs tail-down.
-    const tailBias = cfg.tpl === 'pencil' ? (tw - .3) * 1.6 : bal * .35;
-    d.restPitch = net > 0 ? -cl(tailBias * (1 - cl(net / W, 0, .6)) + (cfg.tpl === 'pencil' ? .25 : 0), -.2, 1.2) : -bal * .12;
+    const tailBias = P.base(cfg.tpl) === 'pencil' ? (tw - .3) * 1.6 : bal * .35;
+    d.restPitch = net > 0 ? -cl(tailBias * (1 - cl(net / W, 0, .6)) + (P.base(cfg.tpl) === 'pencil' ? .25 : 0), -.2, 1.2) : -bal * .12;
     // sink / rise rate (ft/s) from net buoyancy vs broadside drag
     const Fn = Math.abs(net) * OZ * G;
     d.vTerm = Math.sqrt(2 * Fn / (RHO * 1.0 * d.Ap)) / FT;
@@ -88,7 +140,7 @@
     set(cfg) { this.cfg = cfg; this.d = F.derive(cfg); }
     reset() {
       const d = this.d;
-      this.t = 0; this.x = .4; this.v = 0; this.yaw = 0; this.yawV = 0; this.lat = 0;
+      this.t = 0; this.x = .4; this.v = 0; this.yaw = 0; this.yawV = 0; this.yawA = 0; this.lat = 0; this.latV = 0; this.q = .1; this.qV = 0;
       this.z = d.net > 0 ? -d.R / 12 * .2 : -1.5; this.w = 0;
       this.roll = 0; this.rollV = 0; this.pitch = d.restPitch; this.spin = 0;
       this.noise = 0; this.pulse = 9; this.side = 1; this.walkT = 0; this.cyc = 0; this.ground = 0; this.water = 0;
@@ -150,28 +202,51 @@
       if (k === 'sub') {
         const act = sm(d.umin * .6, d.umin * 1.7, U);
         this.act = act;
-        const f = cl(d.fK * U * (1 + .25 * this.bo), .06, 9);
-        const mu = d.mu;
-        const Tn2 = 2 * Math.PI + 1.61 * mu * mu / (mu + 1.5);
-        const om = 2 * Math.PI * f * Tn2 / (2 * Math.PI);
-        const muE = mu * act * (1 + this.bo) - (1 - act) * 2.2;
-        // filtered noise (Ornstein-Uhlenbeck), wander drives irregular darting
+        // --- wake oscillator: vortex shedding off the lip or face ---
+        const B = d.rb, qd = .5 * RHO * Um * Um;
+        const om = 2 * Math.PI * B.St * Math.max(Um, .02) / B.wS;
+        const xl = B.a;
+        const qA = -.3 * om * (this.q * this.q - 1) * this.qV - om * om * this.q + F.AC * xl * this.yawA / B.wS;
+        this.qV += qA * h; this.q += this.qV * h;
+        if (!isFinite(this.q) || Math.abs(this.q) > 6) { this.q = cl(this.q || .1, -4, 4); this.qV = 0; }
         this.noise += (-this.noise / .5) * h + Math.sqrt(2 * h / .5) * gauss();
-        const nz = (d.wander + this.bo * 1.5) * this.noise;
-        const ax = muE * om * (1 - this.x * this.x) * this.v - om * om * this.x + om * om * nz * .6;
-        this.v += ax * h; this.x += this.v * h;
-        if (!isFinite(this.x) || Math.abs(this.x) > 3.5) { this.x = cl(this.x || .3, -2.5, 2.5); this.v = 0; }
-        const A = d.amp * Math.PI / 180 * (1 + .1 * cl(U - 1.2, -1, 2)) * (1 + .6 * this.bo);
-        const yawT = A * this.x / 2;
-        this.yaw += (yawT - this.yaw) * Math.min(1, h * 40);
-        // lateral travel
-        this.lat += (U * Math.sin(this.yaw) * d.lat * .35 - this.lat * (.9 + .3 * U)) * h;
-        // roll: leads yaw (body rolls into the swing), plus blowout spin
-        const vN = this.v / Math.max(om, .5);
-        let rollT = cl(d.roll * A * 1.3 * vN / 2, -1.2, 1.2);
+        // --- forces and moments on the body (yaw about the centre of gravity, + = nose to the left) ---
+        const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw), r = this.yawV, vy = this.latV;
+        const Ua = Um * cy + vy * sy;
+        let Fn = 0, Mz = 0, sMa = 0;
+        for (const st of B.strips) {
+          const vn = vy * cy - Um * sy + r * st.x;
+          const f = -.5 * RHO * 1.1 * st.w * st.dx * Math.abs(vn) * vn;   // crossflow drag
+          Fn += f; Mz += f * st.x; sMa += st.ma * vn * st.dx;
+        }
+        const vnN = vy * cy - Um * sy + r * B.xN, vnT = vy * cy - Um * sy + r * B.xT;
+        // slender-body terms: Munk moment, and momentum shed at the tail (acts like a small fin)
+        const kS = F.KS;
+        Mz += kS * Ua * (B.xN * B.maN * vnN - B.xT * B.maT * vnT - sMa);
+        Fn += kS * Ua * (B.maN * vnN - B.maT * vnT);
+        // drag of lip/face, body and hooks; the line carries the total at the tie
+        const Dlip = qd * d.CdLip * d.Al, Dbody = qd * .35 * d.Af;
+        let Dh = 0, Mh = 0;
+        for (const hk of B.hooks) { const dd = qd * hk.cda; Dh += dd; Mh += dd * hk.x * sy; }
+        const Tl = Dlip + Dbody + Dh;
+        const yt = this.lat * FT + B.a * sy;
+        // lip pressure acts along the body axis (normal to the lip), so it has no yaw arm; the line does
+        Mz += -Tl * B.a * (sy + cy * yt / B.line) + Mh;
+        // shedding force at the lip, and slow turbulence that makes a loose plug wander
+        const gate = act * (1 + this.bo);
+        const Fs = qd * d.Al * B.cl * this.q / 2 * gate * cy * cy;
+        Mz += Fs * xl + d.wander * qd * d.Af * B.a * .15 * this.noise * (1 + 1.5 * this.bo);
+        const Fy = (Fn + Fs) * cy - Tl * yt / B.line - .5 * RHO * 1.0 * d.Ap * .15 * Math.abs(vy) * vy;
+        this.yawA = Mz / B.Iz;
+        this.yawV += this.yawA * h; this.yaw += this.yawV * h;
+        if (!isFinite(this.yaw) || Math.abs(this.yaw) > 1.45) { this.yaw = cl(this.yaw || 0, -1.45, 1.45); this.yawV *= -.3; }
+        this.latV += Fy / B.My * h; this.lat += this.latV * h / FT;
+        if (!isFinite(this.lat) || Math.abs(this.lat) > 4) { this.lat = cl(this.lat || 0, -4, 4); this.latV = 0; }
+        // roll: side force acts below the axis, hooks right the plug, water damps it
         this.spin += this.bo * this.bo * U * 7 * h;
-        const wr = Math.max(14, om * 1.7);
-        this.rollV += (wr * wr * (rollT - this.roll) - 2 * .55 * wr * this.rollV) * h; this.roll += this.rollV * h;
+        const Mr = -(Fs + .35 * Fn) * B.zl * d.rollK - d.m * G * B.zg * Math.sin(this.roll) - (2 * .28 * Math.sqrt(d.m * G * B.zg * B.Ix) + qd * d.Ap * .0004) * this.rollV;
+        this.rollV += Mr / B.Ix * h; this.roll += this.rollV * h;
+        if (!isFinite(this.roll) || Math.abs(this.roll) > 1.3) { this.roll = cl(this.roll || 0, -1.3, 1.3); this.rollV = 0; }
         // pitch
         const swimP = cl(.04 + .3 * Fdz / (Fd + Fw * .5 + 1e-4) + .14 * (d.Dmax > .3 ? 1 : 0) * sm(0, 1.5, U) * (1 - depth / Math.max(.3, d.Dmax)), -.1, .5);
         const pT = d.restPitch * (1 - sm(0, 1, U)) + swimP * sm(0, 1, U) - this.bo * .15 + (atSurf && U > .5 ? -.05 : 0);
@@ -211,7 +286,7 @@
       const d = this.d;
       if (d.kind === 'walk') { this.side *= -1; this.walkT = 1; this.events.push({ type: 'splash', s: .7 + d.walk / 80 }); }
       else if (d.kind === 'pop') { this.side = Math.random() < .5 ? -1 : 1; this.walkT = 1; this.events.push({ type: 'pop', s: .5 + d.cup * 3 }); }
-      else { this.v += (Math.random() < .5 ? -1 : 1) * 6; this.events.push({ type: 'bubbles', n: 4 }); }
+      else { this.yawV += (Math.random() < .5 ? -1 : 1) * 2.5; this.events.push({ type: 'bubbles', n: 4 }); }
     }
   }
   F.Sim = Sim;
@@ -251,7 +326,7 @@
     const coreVol = Math.max(0, volCc - areaCm2 * .16);
     let infill = .15;
     let ballast = target - hw - shell - epoxy - coreVol * 1.07 * infill;
-    const ballastPos = cfg.tpl === 'pencil' ? .72 : cfg.tpl === 'needle' ? .78 : .5 + .14 * (cfg.ballast || 0);
+    const ballastPos = P.base(cfg.tpl) === 'pencil' ? .72 : P.base(cfg.tpl) === 'needle' ? .78 : .5 + .14 * (cfg.ballast || 0);
     const xc = ballastPos * dm.L;
     const rb = Math.min(.42 * dm.rAt(xc) * Math.min(dm.hS, dm.wS), .24);
     const vb = Math.max(0, ballast) / 7.0; // lead shot + epoxy ~7 g/cc

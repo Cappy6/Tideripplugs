@@ -7,24 +7,24 @@ window.P = window.P || {};
   // swim: tuned constants for the physics-lite model (see phys.js).
   P.T = {
     darter: {
-      name: 'Darter', short: 'Slot-face swimmer',
+      name: 'Riptide Darter', short: 'Blunt slot-face darter',
       use: 'Inlets, rips and moving water. Floats, swims 2 to 3 ft down with a wide side-to-side dart.',
       planLen: 6.625, st: [[0, 1.0], [.18, 1.08], [.5, 1.125], [.7, 1.0], [.85, .7], [1, .375]],
       hS: 1.04, wS: .97, noseCap: .35, tailCap: .25,
       len: [5.5, 6.625, 7.75], wt: 2.375, feat: 'slot',
       angle: { label: 'Mouth cut angle', unit: '°', min: 30, def: 45, max: 58, hint: 'Steeper cut digs harder and darts wider, but blows out sooner.' },
       lip: null, hangers: [.42], tail: true, hook: '3/0', tie: 'slot', price: 45, src: 'pub',
-      swim: { kind: 'sub', fK: .42, amp: 30, mu: 3.0, umin: .35, ub: 2.6, roll: .3, dive: 7, dmax: 3.2, lat: 3.4, wander: .75, pivot: .25 }
+      swim: { kind: 'sub', cl: .39, St: .11, fK: .42, amp: 30, mu: 3.0, umin: .35, ub: 2.6, roll: .3, dive: 7, dmax: 3.2, lat: 3.4, wander: .75, pivot: .25 }
     },
     bottle: {
-      name: 'Bottle swimmer', short: 'Scoop-face swimmer',
+      name: 'Breaker Bottle', short: 'Scoop-face swimmer',
       use: 'White water and rough surf. Wide, rolling swim just under the surface.',
       planLen: 4.625, st: [[0, 1.0], [.07, 1.125], [.14, 1.04], [.27, .66], [.43, .9], [.63, 1.02], [.85, .76], [1, .4375]],
       dScale: .82, hS: 1, wS: 1, noseCap: .12, tailCap: .3,
       len: [5, 6, 7.25], wt: 2.375, feat: 'scoop',
       angle: { label: 'Face angle', unit: '°', min: 20, def: 32, max: 48, hint: 'More face angle means a wider roll and a shallower run.' },
       lip: null, hangers: [.43], tail: true, hook: '3/0', tie: 'face', price: 48, src: 'pub',
-      swim: { kind: 'sub', fK: .95, amp: 18, mu: 1.0, umin: .45, ub: 3.4, roll: 1.1, dive: 4.6, dmax: 2.2, lat: 1.4, wander: .18, pivot: .3 }
+      swim: { kind: 'sub', cl: .82, fK: .95, amp: 18, mu: 1.0, umin: .45, ub: 3.4, roll: 1.1, dive: 4.6, dmax: 2.2, lat: 1.4, wander: .18, pivot: .3 }
     },
     metallip: {
       name: 'Metal-lip swimmer', short: 'Wide, slow surface swimmer',
@@ -34,7 +34,7 @@ window.P = window.P || {};
       len: [4.5, 6, 7.25], wt: 2.25, feat: 'none',
       angle: { label: 'Lip bend', unit: '°', min: 55, def: 80, max: 89, hint: 'Near 90° wakes on top; bend it down toward the body to run subsurface.' },
       lip: { type: 'metal', w: 1.25, l: 1.05 }, hangers: [.25, .67], tail: true, hook: '3/0', tie: 'lip', price: 50, src: 'pub',
-      swim: { kind: 'sub', fK: .5, amp: 26, mu: 1.4, umin: .3, ub: 2.5, roll: .6, dive: 3, dmax: .6, lat: 2.0, wander: .25, pivot: .28 }
+      swim: { kind: 'sub', cl: .42, rollK: 1.5, fK: .5, amp: 26, mu: 1.4, umin: .3, ub: 2.5, roll: .6, dive: 3, dmax: .6, lat: 2.0, wander: .25, pivot: .28 }
     },
     minnow: {
       name: 'Lipped minnow', short: 'Tight-wobble bill plug',
@@ -44,7 +44,7 @@ window.P = window.P || {};
       len: [4.75, 6, 7.25], wt: 1.125, feat: 'none',
       angle: { label: 'Bill angle', unit: '°', min: 12, def: 25, max: 50, hint: 'Flatter bill dives deeper; steeper bill runs shallow and wider.' },
       lip: { type: 'bill', w: .62, l: .78 }, hangers: [.33, .62], tail: true, hook: '1/0', tie: 'bill', price: 38, src: 'est',
-      swim: { kind: 'sub', fK: 2.0, amp: 10, mu: .6, umin: .45, ub: 4.6, roll: .9, dive: 4, dmax: 3.3, lat: .8, wander: .06, pivot: .32 }
+      swim: { kind: 'sub', cl: 2.7, fK: 2.0, amp: 10, mu: .6, umin: .45, ub: 4.6, roll: .9, dive: 4, dmax: 3.3, lat: .8, wander: .06, pivot: .32 }
     },
     pencil: {
       name: 'Pencil popper', short: 'Tail-weighted topwater',
@@ -67,17 +67,62 @@ window.P = window.P || {};
       swim: { kind: 'pop', roll: .2, pivot: .35 }
     },
     needle: {
-      name: 'Needlefish', short: 'Sinking sand-eel profile',
+      name: 'Nightshift Needle', short: 'Sinking sand-eel needle',
       use: 'Calm to moderate water with sand eels. Long cast, slow subtle swim.',
       planLen: 7.5, st: [[0, .5], [.26, .6875], [.36, .8125], [.917, .8125], [1, .5625]],
       hS: 1, wS: 1, noseCap: .6, tailCap: .4,
       len: [5.25, 6.375, 7.5], wt: 1.5, feat: 'none',
       angle: { label: 'Nose taper', unit: '°', min: 1, def: 2.5, max: 4.5, step: .1, hint: 'A longer, sharper nose casts farther; a blunter nose swims a touch wider.' },
       lip: null, hangers: [.43], tail: true, hook: '2/0', tie: 'nose', price: 35, src: 'pub',
-      swim: { kind: 'sub', fK: .75, amp: 6, mu: .8, umin: .25, ub: 6, roll: .25, dive: 0, lat: .6, wander: .22, pivot: .35 }
+      swim: { kind: 'sub', cl: 0, fK: .75, amp: 6, mu: .8, umin: .25, ub: 6, roll: .25, dive: 0, lat: .6, wander: .22, pivot: .35 }
+    },
+    darter2: {
+      base: 'darter',
+      name: 'Slipstream Darter', short: 'Slim classic darter',
+      use: 'The classic rip darter: full shoulders, long sloped forehead and a thin tail. Floats, digs 2 to 3 ft and darts side to side in current.',
+      planLen: 6.25, st: [[0, 0.848], [.08, 1.04], [.2, 1.17], [.33, 1.23], [.45, 1.19], [.6, 1.02], [.76, 0.784], [.9, 0.551], [1, 0.403]],
+      hS: 1.05, wS: .95, noseCap: .35, tailCap: .25,
+      len: [5.5, 6.25, 7.25], wt: 2.375, feat: 'slot',
+      angle: { label: 'Mouth cut angle', unit: '°', min: 25, def: 35, max: 50, hint: 'Steeper cut digs harder and darts wider, but blows out sooner.' },
+      lip: null, hangers: [.4], tail: true, hook: '3/0', tie: 'slot', price: 45, src: 'pub',
+      swim: { kind: 'sub', cl: .76, St: .11, fK: .42, amp: 30, mu: 3.0, umin: .35, ub: 2.6, roll: .3, dive: 7, dmax: 3.2, lat: 3.4, wander: .75, pivot: .25 }
+    },
+    bottle2: {
+      base: 'bottle',
+      name: 'Undertow Bottle', short: 'Small-neck bottle swimmer',
+      use: 'The classic casting bottle: round head, tight neck and a full belly. Digs in and holds in white water and sweeping current.',
+      planLen: 6, st: [[0, 1.1], [0.04, 1.28], [0.13, 1.28], [0.17, 1.08], [0.23, 0.792], [0.29, 0.836], [0.38, 1.08], [0.5, 1.28], [0.62, 1.25], [0.78, 0.968], [0.92, 0.638], [1, 0.462]],
+      hS: 1, wS: 1, noseCap: .12, tailCap: .3,
+      len: [5, 6, 7], wt: 2.375, feat: 'scoop',
+      angle: { label: 'Face angle', unit: '°', min: 10, def: 18, max: 30, hint: 'More face angle means a wider roll and a shallower run.' },
+      lip: null, hangers: [.45], tail: true, hook: '3/0', tie: 'face', price: 48, src: 'pub',
+      swim: { kind: 'sub', cl: 1.17, fK: .95, amp: 18, mu: 1.0, umin: .45, ub: 3.4, roll: 1.1, dive: 4.6, dmax: 2.2, lat: 1.4, wander: .18, pivot: .3 }
+    },
+    needle2: {
+      base: 'needle',
+      name: 'Sandspear', short: 'Slim fast-sinking needle',
+      use: 'Pencil-thin and heavy for its size. Casts into the wind, gets down fast and matches sand eels in deeper cuts.',
+      planLen: 7, st: [[0, .4], [.22, .56], [.34, .64], [.9, .64], [1, .46]],
+      hS: 1, wS: 1, noseCap: .6, tailCap: .4,
+      len: [6, 7, 8], wt: 1.75, feat: 'none',
+      angle: { label: 'Nose taper', unit: '°', min: 1, def: 2.5, max: 4.5, step: .1, hint: 'A longer, sharper nose casts farther; a blunter nose swims a touch wider.' },
+      lip: null, hangers: [.43], tail: true, hook: '2/0', tie: 'nose', price: 35, src: 'pub',
+      swim: { kind: 'sub', cl: 0, fK: .75, amp: 6, mu: .8, umin: .25, ub: 6, roll: .25, dive: 0, lat: .6, wander: .15, pivot: .35 }
+    },
+    needle3: {
+      base: 'needle',
+      name: 'Driftline', short: 'Fat floating wake needle',
+      use: 'A thick floating needle for calm nights. Crawl it and it pushes a V-wake across the surface.',
+      planLen: 7.25, st: [[0, .55], [.2, .86], [.34, 1.0], [.8, 1.0], [.93, .8], [1, .6]],
+      hS: 1, wS: 1, noseCap: .6, tailCap: .4,
+      len: [6, 7.25, 8.5], wt: 2.0, feat: 'none',
+      angle: { label: 'Nose taper', unit: '°', min: 1, def: 2.5, max: 4.5, step: .1, hint: 'A longer, sharper nose casts farther; a blunter nose swims a touch wider.' },
+      lip: null, hangers: [.43], tail: true, hook: '3/0', tie: 'nose', price: 38, src: 'pub',
+      swim: { kind: 'sub', cl: 0, fK: .75, amp: 6, mu: .8, umin: .25, ub: 6, roll: .25, dive: 0, lat: .6, wander: .35, pivot: .35 }
     }
   };
-  P.ORDER = ['darter', 'bottle', 'metallip', 'minnow', 'pencil', 'cupped', 'needle'];
+  P.ORDER = ['darter', 'darter2', 'bottle', 'bottle2', 'metallip', 'minnow', 'pencil', 'cupped', 'needle', 'needle2', 'needle3'];
+  P.base = k => P.T[k].base || k;
 
   // Body diameter scale at a given length.
   P.dScale = (T, L) => Math.pow(L / T.planLen, T.dScale || .9);
@@ -127,12 +172,13 @@ window.P = window.P || {};
   P.defaultCfg = function (tpl, bait) {
     const T = P.T[tpl];
     const b = P.BAITS[bait || 'bunker'];
+    const bs = P.base(tpl);
     return {
       tpl, len: T.len[1], girth: 1, wt: T.wt, angle: T.angle.def, lipS: 1, ballast: 0,
       paint: { bait: bait || 'bunker', back: b.back, side: b.side, belly: b.belly, pattern: b.pattern, pat: b.pat,
         chrome: b.chrome, finish: b.finish, blend: b.blend, gill: b.gill, head: b.head, scales: b.grp === 'bait', scaleSize: 1 },
-      eye: { pos: tpl === 'pencil' || tpl === 'needle' ? .1 : .13, up: .3, size: 8, iris: '#e9c21a', style: '3d' },
-      hw: { hook: T.hook, finish: 'tinned', dress: tpl === 'darter' || tpl === 'needle' ? 'bucktail' : 'none', dressColor: '#f1eee6', tail: true },
+      eye: { pos: bs === 'pencil' || bs === 'needle' ? .1 : .13, up: .3, size: 8, iris: '#e9c21a', style: '3d' },
+      hw: { hook: T.hook, finish: 'tinned', dress: bs === 'darter' || bs === 'needle' ? 'bucktail' : 'none', dressColor: '#f1eee6', tail: true },
       name: '', blank: false
     };
   };

@@ -359,6 +359,8 @@
     minnow: { spot: { bay: 3, beach: 1 }, current: { slack: 1, moderate: 1, hard: -1 }, surf: { flat: 1, small: 1, big: -1, huge: -2 }, light: { day: 1, low: 1.5 }, depth: { mid: 1.5 }, bait: { silverside: 2, herring: 1, sandeel: .5 }, clarity: { clear: .5 } },
     pencil: { spot: { beach: 1, rocks: 1, bay: .5 }, current: { hard: -.5 }, surf: { flat: 1, small: 2, big: 1 }, light: { low: 2.5, day: 1.5, night: -1.5 }, depth: { top: 3.5, deep: -2 }, bait: { bunker: 2, mackerel: 1.5, mullet: 2 }, clarity: {} },
     cupped: { spot: { bay: 1, beach: .5 }, current: { hard: -1 }, surf: { small: 2, flat: .5, huge: -1 }, light: { day: 2, low: 1.5, night: -2 }, depth: { top: 3, deep: -2 }, bait: { mullet: 2, bunker: 1 }, clarity: { stained: 1, dirty: 1.5 } },
+    needle2: { spot: { beach: 1.5, deep: 3, inlet: 1 }, current: { moderate: 1, hard: 1.5 }, surf: { big: 1, huge: .5 }, light: { night: 2, low: 1 }, depth: { deep: 3.5, mid: .5, top: -2 }, bait: { sandeel: 4, silverside: 1 }, clarity: { clear: .5 } },
+    needle3: { spot: { bay: 2, beach: 1.5 }, current: { slack: 1.5, hard: -1 }, surf: { flat: 2, small: 1.5, huge: -2 }, light: { night: 2.5, low: 1 }, depth: { top: 2.5, deep: -2 }, bait: { sandeel: 3, silverside: 1.5 }, clarity: { clear: .5 } },
     needle: { spot: { beach: 2, deep: 2.5, rocks: .5 }, current: { moderate: 1, hard: .5 }, surf: { small: .5, huge: -1 }, light: { night: 2, low: 1 }, depth: { deep: 3, mid: 1, top: -1 }, bait: { sandeel: 4, silverside: 1.5 }, clarity: { clear: .5 } }
   };
   const WHY = {
@@ -372,7 +374,7 @@
   let advRecs = [];
   function recommend(a) {
     const scores = P.ORDER.map(k => {
-      const r = RULES[k]; let s = 2, why = [];
+      const r = RULES[k] || RULES[P.base(k)]; let s = RULES[k] ? 2 : 1.7, why = [];
       for (const q of ['spot', 'current', 'surf', 'light', 'depth', 'bait', 'clarity']) {
         const v = (r[q] || {})[a[q]] || 0; s += v;
         if (v >= 1.5 && WHY[q] && WHY[q][a[q]]) why.push(WHY[q][a[q]]);
@@ -389,19 +391,19 @@
       if (a.surf === 'big' || a.surf === 'huge') { c.wt *= 1.15; c.hw.hook = bump(c.hw.hook); notes.push('heavier for surf and wind'); }
       if (a.current === 'hard' && T.swim.kind === 'sub') {
         c.wt *= 1.1;
-        if (sc.k === 'darter') c.angle = Math.max(T.angle.min, c.angle - 7);
-        if (sc.k === 'bottle') c.angle = Math.max(T.angle.min, c.angle - 6);
-        if (sc.k === 'minnow') c.angle = Math.max(T.angle.min, c.angle - 4);
+        if (P.base(sc.k) === 'darter') c.angle = Math.max(T.angle.min, c.angle - 7);
+        if (P.base(sc.k) === 'bottle') c.angle = Math.max(T.angle.min, c.angle - 6);
+        if (P.base(sc.k) === 'minnow') c.angle = Math.max(T.angle.min, c.angle - 4);
         notes.push('angle eased so it will not blow out in current');
       }
       if (a.depth === 'deep') {
-        if (sc.k === 'minnow') c.angle = Math.max(T.angle.min, c.angle - 8);
-        if (sc.k === 'needle') c.wt *= 1.2;
-        if (sc.k === 'darter') c.angle = Math.min(T.angle.max, c.angle + 5);
-        if (sc.k === 'metallip') c.angle = 62;
+        if (P.base(sc.k) === 'minnow') c.angle = Math.max(T.angle.min, c.angle - 8);
+        if (P.base(sc.k) === 'needle') c.wt *= 1.2;
+        if (P.base(sc.k) === 'darter') c.angle = Math.min(T.angle.max, c.angle + 5);
+        if (P.base(sc.k) === 'metallip') c.angle = 62;
         notes.push('tuned to run deeper');
       }
-      if (a.depth === 'top' && sc.k === 'metallip') c.angle = 86;
+      if (a.depth === 'top' && P.base(sc.k) === 'metallip') c.angle = 86;
       c.wt = +c.wt.toFixed(2);
       // suggest a retrieve speed from the model
       const cur = CUR[a.current];
@@ -613,7 +615,7 @@
     if (!gl) return;
     const keep = JSON.stringify(cfg);
     const S = P.R.studio;
-    const baits = { darter: 'yellowwhite', bottle: 'bunker', metallip: 'blurple', minnow: 'silverside', pencil: 'mackerel', cupped: 'parrot', needle: 'sandeel' };
+    const baits = { darter: 'yellowwhite', bottle: 'bunker', metallip: 'blurple', minnow: 'silverside', pencil: 'mackerel', cupped: 'parrot', needle: 'sandeel', darter2: 'yellow', bottle2: 'bluewhite', needle2: 'black', needle3: 'bone' };
     let i = 0;
     const next = () => {
       if (i >= P.ORDER.length) { try { $('#swimBanner').src = P.R.pool.snapshot(1400, 620, P.defaultCfg('darter', 'bunker')); } catch (e) { } P.R.pool.setModel(cfg); defaultStyle(); P.R.pool.resetCam(); S.setModel(JSON.parse(keep)); return; }

@@ -26,7 +26,7 @@
     const T = P.T[cfg.tpl], L = cfg.len;
     const ds = P.dScale(T, L) * cfg.girth;
     let st = T.st.map(([t, d]) => [t, d * ds / 2]);
-    if (cfg.tpl === 'needle') { // nose taper changes nose radius
+    if (P.base(cfg.tpl) === 'needle') { // nose taper changes nose radius
       const a = cfg.angle * Math.PI / 180;
       st[0] = [0, Math.max(.12, st[1][1] - Math.tan(a) * st[1][0] * L)];
     }
