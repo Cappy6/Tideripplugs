@@ -218,7 +218,7 @@
     const kindRow = `<div><span class="lab">Order it as</span><div class="seg" id="kindSeg"></div></div>`;
     const setKind = k => { pushUndo(); cfg.blank = k === 'blank'; renderPaint(); renderEyes(); renderHW(); changed(); };
     if (cfg.blank) {
-      el.innerHTML = kindRow + `<p class="small" style="margin:0">An unpainted blank is printed, sealed, through-wired and primed white, ready for your own paint. It ships without eyes, hooks or clear coat. $${P.blankPrice(P.T[cfg.tpl])} for this shape.</p>`;
+      el.innerHTML = kindRow + `<p class="small" style="margin:0">An unpainted blank is sealed, through-wired and primed white, ready for your own paint. It ships without eyes, hooks or clear coat. $${P.blankPrice(P.T[cfg.tpl])} for this shape.</p>`;
       seg($('#kindSeg'), [['finished', 'Finished plug'], ['blank', 'Unpainted blank']], 'blank', setKind);
       return;
     }
@@ -576,8 +576,8 @@
     $('#specT').innerHTML = specRows().map(([a, b]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join('') +
       (cfg.blank ? '' : `<tr><td>Colors</td><td><span class="dots">${['back', 'side', 'belly', 'pat'].map(k => `<i style="background:${esc(cfg.paint[k])}"></i>`).join('')}</span></td></tr>`);
     const m = metrics(cfg), T = P.T[cfg.tpl], rg = P.rig(cfg), nh = rg.n;
-    const inc = cfg.blank ? ['Printed ASA body, sealed and primed white', 'Through-wired in .051 stainless with belly and tail loops', 'Ballast set for ' + fmtOz(cfg.wt), 'No paint, eyes, hooks or clear coat']
-      : ['Printed ASA body, through-wired in .051 stainless', 'Ballast set so it finishes at ' + fmtOz(cfg.wt), P.paintTier(cfg).name + ' under two coats of epoxy', (cfg.eye.style === 'none' ? 'No eyes' : cfg.eye.size + ' mm ' + (cfg.eye.style === '3d' ? '3D' : 'painted') + ' eyes'), nh + ' × ' + cfg.hw.hook + ' 4X ' + rg.word + ' on split rings' + (rg.dress !== 'none' ? ', ' + rg.dress + (rg.tail === 'flag' ? ' tail flag' : ' tail') : '')];
+    const inc = cfg.blank ? ['ASA body, sealed and primed white', 'Through-wired in .051 stainless with belly and tail loops', 'Ballast set for ' + fmtOz(cfg.wt), 'No paint, eyes, hooks or clear coat']
+      : ['ASA body, through-wired in .051 stainless', 'Ballast set so it finishes at ' + fmtOz(cfg.wt), P.paintTier(cfg).name + ' under two coats of epoxy', (cfg.eye.style === 'none' ? 'No eyes' : cfg.eye.size + ' mm ' + (cfg.eye.style === '3d' ? '3D' : 'painted') + ' eyes'), nh + ' × ' + cfg.hw.hook + ' 4X ' + rg.word + ' on split rings' + (rg.dress !== 'none' ? ', ' + rg.dress + (rg.tail === 'flag' ? ' tail flag' : ' tail') : '')];
     if (P.jointed(cfg)) inc.splice(1, 0, 'Two body sections joined by a stainless hinge');
     if (P.wsys(cfg) !== 'fixed') inc.splice(2, 0, P.wsys(cfg) === 'rattle' ? 'Loose steel ball rattle in a sealed chamber' : 'Sliding steel weight for longer casts');
     if (P.hasRelief(cfg)) inc.splice(1, 0, 'Molded-in detail: ' + (r => [r.gill && 'gill plates', r.scale && 'scales', r.fin && 'fin rays'].filter(Boolean).join(', '))(P.relief(cfg)));

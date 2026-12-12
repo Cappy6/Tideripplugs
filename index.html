@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tiderip Plug Works</title>
-<meta name="claude:search" content="A custom saltwater plug builder storefront. Pick one of fifteen proven plug shapes, adjust length, weight and lip or slot angle on a live 3D model, paint it in bait-matched or classic colors, then watch it swim in a simulated underwater pool. Includes a conditions advisor, order summary and 3D-printable STL export, like an online surfboard or bike configurator.">
+<meta name="claude:search" content="A custom saltwater plug builder storefront. Pick one of fifteen proven plug shapes, adjust length, weight and lip or slot angle on a live 3D model, paint it in bait-matched or classic colors, then watch it swim in a simulated underwater pool. Includes a conditions advisor, and order summary, like an online surfboard or bike configurator.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%2314171a%27/%3E%3Cpath d=%27M5 16c5-6 15-6 22 0-7 6-17 6-22 0z%27 fill=%27%23fff%27/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -282,7 +282,7 @@ pre{white-space:pre-wrap;background:var(--soft);border:1px solid var(--line);bor
     <div class="math">
       <div><span>Body</span><b>ASA, not soft plastic</b>The same weather-proof plastic used on car trim. It holds its shape in a hot truck and does not go brittle in the sun.</div>
       <div><span>Wire</span><b>One piece, nose to tail</b>A single length of .051 stainless runs through the body, so the line and every hook are tied to steel, not to the shell.</div>
-      <div><span>Finish</span><b>Sealed in epoxy</b>Paint sits under two coats of clear epoxy. The ballast is fixed in a printed chamber, so every copy of your design weighs and swims the same.</div>
+      <div><span>Finish</span><b>Sealed in epoxy</b>Paint sits under two coats of clear epoxy. The ballast is fixed in its own chamber, so every copy of your design weighs and swims the same.</div>
     </div>
   </div>
   <div class="w sec">
@@ -361,7 +361,7 @@ pre{white-space:pre-wrap;background:var(--soft);border:1px solid var(--line);bor
       <canvas class="trace" id="trace" aria-label="Tail swing and depth over time"></canvas>
       <p class="small" style="margin:0">Upper line: nose yaw left and right. Lower line: depth below the surface.</p>
       <details><summary>How the swim tank works</summary>
-        <p class="small">This is a real-time model, not a filmed test or a full fluid simulation. Depth and attitude come from real forces: buoyancy from the exact printed body volume in salt water, weight, drag, the dive force of the lip or slot, and line pull. The side-to-side action is a self-sustaining oscillator whose speed follows the classic vortex-shedding rule (frequency rises with water speed and falls with lip width), with width, roll and blowout speed tuned per shape from builder rules of thumb. Changing a slider changes the forces, so the action changes the way the real plug tends to. Real plugs still need tuning in the water.</p>
+        <p class="small">This is a real-time model, not a filmed test or a full fluid simulation. Depth and attitude come from real forces: buoyancy from the exact body volume in salt water, weight, drag, the dive force of the lip or slot, and line pull. The side-to-side action is a self-sustaining oscillator whose speed follows the classic vortex-shedding rule (frequency rises with water speed and falls with lip width), with width, roll and blowout speed tuned per shape from builder rules of thumb. Changing a slider changes the forces, so the action changes the way the real plug tends to. Real plugs still need tuning in the water.</p>
       </details>
     </div>
   </div>
@@ -452,7 +452,7 @@ pre{white-space:pre-wrap;background:var(--soft);border:1px solid var(--line);bor
 </section>
 </main>
 <footer><div class="w fgrid">
-  <div><b>Tiderip Plug Works</b>Custom saltwater plugs, built to order. Printed in ASA, through-wired in stainless and finished in epoxy.<br><br>Shapes are generic classes of saltwater plug. Swim action shown on this site is a model prediction; real plugs vary with tuning, line and water.</div>
+  <div><b>Tiderip Plug Works</b>Custom saltwater plugs, built to order. ASA bodies, through-wired in stainless and finished in epoxy.<br><br>Shapes are generic classes of saltwater plug. Swim action shown on this site is a model prediction; real plugs vary with tuning, line and water.</div>
   <div><b>Shapes</b><span id="footShapes"></span></div>
   <div><b>Tools</b><a href="#build">Plug builder</a><a href="#swim">Swim tank</a><a href="#advisor">Conditions advisor</a><a href="#order">Order</a></div>
 </div></footer>
