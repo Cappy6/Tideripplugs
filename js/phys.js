@@ -54,7 +54,7 @@
     const Lr = L / T.len[1], Wr = W / P.defWt(T, L, cfg.girth), Dr = cfg.girth, lip = cfg.lipS || 1;
     // a sliding weight rolls forward and parks there on the retrieve
     const bal = (cfg.ballast || 0) - (P.wsys(cfg) === 'slide' ? .5 : 0); // -1 nose .. +1 tail
-    const rg = P.rig(cfg);
+    const rg = P.rig(cfg), fn = P.fine(cfg);
     const k0 = S.kind;
     const d = { T, S, dm, vol: vg.vol, area: vg.area, disp, net, W, L, R: dm.R, kind: S.kind };
     // geometric areas (m^2)
@@ -63,10 +63,10 @@
     d.Ap = L * 2 * dm.R * IN * IN * .8;
     let lipArea = 0;
     if (T.lip) lipArea = T.lip.w * T.lip.l * lip * lip * Math.pow(Lr, 1.4);
-    else if (T.feat === 'slot' || T.feat === 'scoop') lipArea = 2 * dm.r0 * dm.r0 * 1.2;
+    else if (T.feat === 'slot' || T.feat === 'scoop') lipArea = 2 * dm.r0 * dm.r0 * 1.2 * Math.sqrt(fn.dish); // a deeper hollow grabs more water
     d.Al = lipArea * IN * IN;
     // dive: Kd = effective dive coefficient x area (in^2), Dmax = depth where the dive force is used up (line angle)
-    let Kd = S.dive || 0, Dm = S.dmax || 0;
+    let Kd = (S.dive || 0) * (T.feat === 'slot' || T.feat === 'scoop' ? Math.pow(fn.dish, .4) : 1), Dm = S.dmax || 0;
     const ar = cfg.angle * Math.PI / 180, a0 = T.angle.def * Math.PI / 180;
     if (P.base(cfg.tpl) === 'darter') { Kd *= Math.pow(aF, .7) * (1 + .15 * -bal); Dm *= Math.pow(aF, .6); }
     else if (P.base(cfg.tpl) === 'bottle') { Kd *= Math.pow(1 / aF, .6); Dm *= Math.pow(aF, -.8); }
@@ -119,11 +119,12 @@
       let wS = 2 * dm.r0 * IN * dm.wS, zl = .35 * dm.r0 * IN * dm.hS;
       if (T.lip) { wS = T.lip.w * lip * Math.pow(Lr, .7) * IN; zl = (dm.r0 * dm.hS + .5 * T.lip.l * lip * Math.sin(ar)) * IN; }
       if (!T.lip && !T.feat) { wS = 2 * dm.R * IN * dm.wS; zl = 0; }
+      const tieK = T.tie === 'slot' ? fn.tie : 0; zl *= 1 + .8 * Math.max(0, tieK);
       // righting arm: hooks and rings hang below the centreline
       const zg = (hookX.length * mHook * (dm.R * dm.hS * IN + .03) + mLip * zl) / d.m + .0006;
       const Ix = .5 * d.m * (dm.R * IN) ** 2 * (dm.hS * dm.hS + dm.wS * dm.wS) / 2 + hookX.length * mHook * (dm.R * IN + .03) ** 2 + RHO * d.V * (dm.R * IN) ** 2 * .08;
       d.rb = { xcg, a: xcg, Iz: Iz0 + IA, My: d.m + mA, Iz0, IA, mA, strips, hooks, rN, rT, xN: xcg, xT: xcg - Lm, maN: RHO * Math.PI * rN * rN, maT: RHO * Math.PI * rT * rT,
-        wS, zl, zg, Ix, mBall, cl: (S.cl || 0) * (T.lip ? Math.sin(ar) / Math.sin(a0) : (T.feat === 'slot' || T.feat === 'scoop') ? Math.pow(P.base(cfg.tpl) === 'bottle' ? 1 / aF : aF, .8) : 1), St: S.St || .16, line: 18 };
+        wS, zl, zg, Ix, mBall, cl: (S.cl || 0) * (1 + .3 * tieK) * (T.lip ? Math.sin(ar) / Math.sin(a0) : (T.feat === 'slot' || T.feat === 'scoop') ? Math.pow(P.base(cfg.tpl) === 'bottle' ? 1 / aF : aF, .8) : 1), St: S.St || .16, line: 18 };
       d.pivot = xcg / Lm;
     }
     // action constants

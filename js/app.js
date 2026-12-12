@@ -27,7 +27,7 @@
     if (!rebuildQ) { rebuildQ = true; requestAnimationFrame(() => { rebuildQ = false; P.R.studio.setModel(cfg); if (route === 'swim') P.R.pool.setModel(cfg, true); else poolRebuild = true; }); }
     refreshStats();
     schedulePredict();
-    if (kind === 'tpl') { renderShape(); renderHW(); }
+    if (kind === 'tpl') { renderShape(); renderHW(); renderFine(); }
     updTier();
   }
   function updTier() {
@@ -132,6 +132,23 @@
     seg($('#wsSeg'), wsItems, ws, k => { pushUndo(); cfg.wsys = k; wsNote(); changed(); }); wsNote();
     if ($('#tJoint')) { $('#tJoint').checked = !!cfg.joint; $('#tJoint').onchange = e => { pushUndo(); cfg.joint = e.target.checked; changed(); if (route === 'swim') P.R.pool.setModel(cfg, true); }; }
     box.querySelectorAll('input[data-r]').forEach(i => { i.checked = !!rl[i.dataset.r]; i.onchange = () => { pushUndo(); cfg.relief = Object.assign({ gill: false, scale: false, fin: false }, cfg.relief || {}); cfg.relief[i.dataset.r] = i.checked; changed(); }; });
+  }
+  // ---------- fine shape pane: what a builder changes on the lathe ----------
+  function renderFine() {
+    const T = P.T[cfg.tpl], el = $('#pane-fine'); if (!el) return;
+    const f = cfg.fine = P.fine(cfg), pc = v => Math.round(v * 100) + '%';
+    el.innerHTML = '<p class="small" style="margin:0">The changes a plug builder makes on the lathe and at the bench. The numbers under the plug update with every change.</p>';
+    const add = (key, o) => el.append(slider(Object.assign({ id: 'f_' + key, value: f[key], on: v => { cfg.fine[key] = v; changed(); } }, o)));
+    if (T.feat === 'scoop') add('dish', { label: 'Face concave', min: .4, max: 1.8, step: .05, fmt: v => v < .8 ? 'Shallow' : v > 1.25 ? 'Deep' : 'Standard', hint: 'How deeply the face is dished. Deeper grabs more water: more dig and a harder thump. Shallower slips through and is easier to reel.' });
+    if (T.feat === 'slot') add('dish', { label: 'Mouth hollow', min: .5, max: 1.5, step: .05, fmt: v => v < .85 ? 'Shallow' : v > 1.2 ? 'Deep' : 'Standard', hint: 'How deeply the mouth is hollowed under the head slope. Deeper bites harder and digs more.' });
+    if (T.tie === 'slot') add('tie', { label: 'Line tie position', min: -1, max: 1, step: .05, fmt: v => v < -.2 ? 'Forward' : v > .2 ? 'Back' : 'Standard', hint: 'Further back on the slope gives more action. Too far back and it starts to roll in fast water.' });
+    add('nose', { label: 'Head size', min: .85, max: 1.2, step: .01, fmt: pc, hint: 'A bigger head pushes more water and floats the nose. A finer head casts and tracks better.' });
+    add('shoulder', { label: 'Shoulder position', min: -1, max: 1, step: .05, fmt: v => v < -.2 ? 'Back' : v > .2 ? 'Forward' : 'Standard', hint: 'Where the fattest part of the body sits. It shifts the balance, how the plug floats and how freely it swings.' });
+    add('tail', { label: 'Tail thickness', min: .75, max: 1.4, step: .01, fmt: pc, hint: 'A thin tail swings freely and sinks at the back. A thick tail floats the back end and calms the swing.' });
+    add('slab', { label: 'Body section', min: .85, max: 1.12, step: .01, fmt: v => v < .96 ? 'Slab-sided' : v > 1.04 ? 'Wide' : 'Round', hint: 'Slab sides flash more and cut through current. A wider body floats higher and rolls more.' });
+    const b = document.createElement('button'); b.className = 'pill'; b.type = 'button'; b.textContent = 'Back to the standard shape'; b.style.alignSelf = 'flex-start';
+    b.onclick = () => { pushUndo(); cfg.fine = Object.assign({}, P.FINE0); renderFine(); changed(); };
+    el.append(b);
   }
   // Plain-words description of the current build, and how it differs from the standard one.
   const baseM = {};
@@ -294,7 +311,7 @@
   $('#tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; $$('#tabs button').forEach(x => x.classList.toggle('on', x === b)); $$('.pane').forEach(p => p.classList.toggle('on', p.id === 'pane-' + b.dataset.t)); };
   $('#viewBtns').innerHTML = [['quarter', 'Three-quarter'], ['side', 'Side'], ['top', 'Top'], ['front', 'Head-on'], ['belly', 'Belly']].map(([k, l]) => `<button class="pill" data-k="${k}">${l}</button>`).join('') + '<button class="pill" id="spinBtn">Spin</button>';
   $('#viewBtns').onclick = e => { const b = e.target.closest('button'); if (!b || !gl) return; if (b.id === 'spinBtn') { P.R.studio.idle = !P.R.studio.idle; b.classList.toggle('on', P.R.studio.idle); } else P.R.studio.view(b.dataset.k); };
-  $('#bReset').onclick = () => { pushUndo(); const T = P.T[cfg.tpl]; Object.assign(cfg, { len: T.len[1], girth: 1, wt: T.wt, angle: T.angle.def, lipS: 1, ballast: 0 }); renderShape(); changed(); };
+  $('#bReset').onclick = () => { pushUndo(); const T = P.T[cfg.tpl]; Object.assign(cfg, { len: T.len[1], girth: 1, wt: T.wt, angle: T.angle.def, lipS: 1, ballast: 0, fine: Object.assign({}, P.FINE0) }); renderShape(); renderFine(); changed(); };
   $('#bUndo').onclick = () => { if (!undo.length) return; cfg = JSON.parse(undo.pop()); $('#bUndo').disabled = !undo.length; renderAll(); changed('tpl'); };
 
   // ---------- predicted action chart ----------
@@ -736,7 +753,7 @@
     next();
   }
 
-  function renderAll() { renderTplChips(); renderShape(); renderPaint(); renderEyes(); renderHW(); renderTune(); renderStyleSeg(); }
+  function renderAll() { renderTplChips(); renderShape(); renderFine(); renderPaint(); renderEyes(); renderHW(); renderTune(); renderStyleSeg(); }
 
   // ---------- boot ----------
   renderGallery(); renderAll(); renderAdvForm(); renderSwimControls(); refreshStats();

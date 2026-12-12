@@ -30,7 +30,12 @@
       const a = cfg.angle * Math.PI / 180;
       st[0] = [0, Math.max(.12, st[1][1] - Math.tan(a) * st[1][0] * L)];
     }
-    const rBody = x => Math.max(RC + .03, interp(st, clamp(x / L, 0, 1)));
+    // fine shape: shoulders slide forward or back, head and tail get fuller or finer
+    const fn = P.fine(cfg), s3 = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+    const rBody = x => {
+      const t = clamp(x / L, 0, 1), tw = clamp(t + fn.shoulder * .1 * Math.sin(Math.PI * t), 0, 1);
+      return Math.max(RC + .03, interp(st, tw) * (1 + (fn.nose - 1) * (1 - s3(.08, .34, t))) * (1 + (fn.tail - 1) * s3(.58, .95, t)));
+    };
     let R = 0;
     for (let i = 0; i <= 60; i++) R = Math.max(R, rBody(i / 60 * L));
     const pts = [];
@@ -57,7 +62,7 @@
       }
       return rBody(x);
     };
-    return { T, L, R, D: 2 * R, r0, hS: T.hS, wS: T.wS, pts, rAt, rBody, capN, capT };
+    return { T, L, R, D: 2 * R, r0, hS: T.hS, wS: T.wS * fn.slab, pts, rAt, rBody, capN, capT };
   };
 
   // Feature deformation of an outer surface point (original coords). Returns [x,y,z].
@@ -71,7 +76,7 @@
       if (y > yp) {
         const xEnd = (dm.R * dm.hS - yN) / ta;
         const fade = clamp(1 - x / (xEnd * 1.15), 0, 1);
-        const g = .5 * r0 * Math.max(0, 1 - (z / (.5 * r0)) ** 2) * Math.sqrt(fade);
+        const g = .5 * r0 * P.fine(cfg).dish * Math.max(0, 1 - (z / (.5 * r0)) ** 2) * Math.sqrt(fade);
         y = Math.max(yp - g, Math.min(y, yp));
         if (rTop < yp) y = Math.min(y, rTop);
         // keep a wall around the through-wire where it exits the face
@@ -84,7 +89,7 @@
       const xp = Math.max(0, (y - yB) * tb);
       if (x < xp + .001) {
         const yc = .05 * r0, q = 1 - ((y - yc) / (.95 * r0)) ** 2 - (z / (.95 * rz)) ** 2;
-        x = xp + (T.dish == null ? .11 : T.dish) * Math.max(0, q) ** 1.5 / Math.cos(b);
+        x = xp + (T.dish == null ? .11 : T.dish) * P.fine(cfg).dish * Math.max(0, q) ** 1.5 / Math.cos(b);
       }
     }
     return [x, y, z];
@@ -257,7 +262,7 @@
 
   const volCache = new Map();
   G.volume = function (cfg) {
-    const key = [cfg.tpl, cfg.len, cfg.girth, cfg.angle].join('|');
+    const key = [cfg.tpl, cfg.len, cfg.girth, cfg.angle, P.fineKey(cfg)].join('|');
     if (volCache.has(key)) return volCache.get(key);
     const s = G.solid(cfg, { segs: 40 });
     // add back the channel (it is filled by wire+epoxy) for displacement

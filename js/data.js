@@ -190,6 +190,10 @@ window.P = window.P || {};
     const dress = tail === 'none' ? 'none' : (tail === 'flag' && h.dress === 'none' ? 'bucktail' : h.dress);
     return { single, tail, tailHook: tail === 'hook', dress, n: T.hangers.length + (tail === 'hook' ? 1 : 0), word: single ? 'inline singles' : 'trebles' };
   };
+  // Fine shape: the things a plug builder changes on the lathe and at the bench. 1 or 0 = the standard build.
+  P.FINE0 = { dish: 1, nose: 1, shoulder: 0, tail: 1, slab: 1, tie: 0 };
+  P.fine = cfg => Object.assign({}, P.FINE0, cfg.fine || {});
+  P.fineKey = cfg => { const f = P.fine(cfg); return [f.dish, f.nose, f.shoulder, f.tail, f.slab, f.tie].join(','); };
   P.relief = cfg => cfg.relief || {};
   P.hasRelief = cfg => { const r = P.relief(cfg); return !!(r.gill || r.scale || r.fin); };
   P.RELIEF_ADD = 4;
@@ -251,7 +255,7 @@ window.P = window.P || {};
         chrome: b.chrome, finish: b.finish, blend: b.blend, gill: b.gill, head: b.head, scales: b.grp === 'bait', scaleSize: 1 },
       eye: { pos: bs === 'pencil' || bs === 'needle' ? .1 : .13, up: .3, size: 8, iris: '#e9c21a', style: '3d' },
       hw: { hook: T.hook, finish: 'tinned', dress: bs === 'darter' || bs === 'needle' ? 'bucktail' : 'none', dressColor: '#f1eee6', tail: T.tail !== false, tailRig: T.tail !== false ? 'hook' : 'none', rig: 'treble' },
-      name: '', blank: false, wsys: 'fixed', joint: false, relief: { gill: false, scale: false, fin: false }
+      name: '', blank: false, fine: Object.assign({}, P.FINE0), wsys: 'fixed', joint: false, relief: { gill: false, scale: false, fin: false }
     };
   };
   P.applyBait = function (cfg, key) {

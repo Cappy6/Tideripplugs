@@ -117,7 +117,7 @@
     const geo = P.geo.body(cfg, 80), dm = geo.userData.dims;
     const L = dm.L;
     // paint
-    const pkey = JSON.stringify([cfg.paint, cfg.eye.pos, cfg.len, cfg.girth, cfg.tpl, cfg.relief || 0, cfg.angle]);
+    const pkey = JSON.stringify([cfg.paint, cfg.eye.pos, cfg.len, cfg.girth, cfg.tpl, cfg.relief || 0, cfg.angle, P.fineKey(cfg)]);
     let tex = paintCache.key === pkey ? paintCache.tex : null;
     if (!tex) {
       const c = P.paint.build(cfg, dm);
@@ -204,7 +204,7 @@
       }
       grp.add(lg);
     } else if (T.tie === 'slot') {
-      const ta = Math.tan(cfg.angle * Math.PI / 180), x = .3 * (dm.R * dm.hS * 1.12) / ta;
+      const ta = Math.tan(cfg.angle * Math.PI / 180), x = (.3 + .16 * P.fine(cfg).tie) * (dm.R * dm.hS * 1.12) / ta;
       const [xx, y] = P.geo.deform(cfg, dm, x, dm.rAt(x) * dm.hS, 0);
       tiePos = V3(L / 2 - xx + .02, y + .06, 0);
     } else if (T.tie === 'face') {
