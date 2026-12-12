@@ -58,8 +58,6 @@ nav a.cta{background:var(--ink);color:#fff;border-radius:4px;margin-left:10px;bo
 .facts .w>div:first-child{border-left:0;padding-left:0}
 .facts b{display:block;color:var(--ink);font-size:15px}
 .sec{padding-top:56px;padding-bottom:56px}
-.spots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.spot{position:relative;margin:0;border-radius:6px;overflow:hidden;background:#d9d8d2;aspect-ratio:4/3}.spot.wide{grid-column:1/-1;aspect-ratio:21/9}.spot img{width:100%;height:100%;object-fit:cover;object-position:50% 12%;display:block}.spot figcaption{position:absolute;left:0;right:0;bottom:0;padding:48px 22px 18px;background:linear-gradient(transparent,rgba(0,0,0,.55));color:#fff;display:flex;flex-direction:column;gap:2px}.spot figcaption b{font-family:Archivo,Inter,sans-serif;font-size:22px;font-weight:700;letter-spacing:-.01em}.spot figcaption span{font-size:13px;opacity:.9}.spot .cred{position:absolute;right:10px;bottom:8px;font-size:10.5px;color:rgba(255,255,255,.8);text-decoration:none}.spot .cred:hover{text-decoration:underline}
-@media(max-width:640px){.spots{grid-template-columns:minmax(0,1fr)}.spot.wide{aspect-ratio:4/3}.spot figcaption b{font-size:18px}.spot .cred{right:8px;top:8px;bottom:auto;background:rgba(0,0,0,.45);padding:3px 7px;border-radius:3px}}
 .sech{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:22px;flex-wrap:wrap}
 .sech p{margin:0;color:var(--mut)}
 .gallery{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px 20px}
@@ -264,13 +262,6 @@ pre{white-space:pre-wrap;background:var(--soft);border:1px solid var(--line);bor
   <div class="w sec">
     <div class="sech"><h2 style="margin:0">Shop by shape</h2><p>Sixteen shapes. Every one can be tuned and painted.</p></div>
     <div class="gallery" id="gallery"></div>
-  </div>
-  <div class="w sec" style="padding-top:0">
-    <div class="sech"><h2 style="margin:0">Built for water like this</h2><p>Rips, rocks, canals and open beach. Tell the builder what you fish and it shapes the plug to suit.</p></div>
-    <div class="spots">
-      <figure class="spot wide"><img src="img/montauk.jpg" alt="Montauk Point Lighthouse above the rocks at Montauk, New York"><figcaption><b>Montauk Point</b><span>Long Island, New York</span></figcaption>
-        <a class="cred" href="https://commons.wikimedia.org/wiki/File:Montauk_Point_Lighthouse_(2547789502).jpg" target="_blank" rel="noopener">Photo: Akshay Panday, CC BY 2.0, cropped</a></figure>
-    </div>
   </div>
   <div class="w">
     <div class="banner"><img id="swimBanner" alt="A plug swimming underwater in the test tank">
